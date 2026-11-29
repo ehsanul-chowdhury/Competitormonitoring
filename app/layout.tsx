@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { FIREBASE_CONFIG_GLOBAL, firebaseWebConfig } from "@/lib/firebase/config"
 
 export const metadata: Metadata = {
   title: {
@@ -33,6 +34,15 @@ export default function RootLayout({
        * reports as a mismatch it cannot patch. Nothing we render here is
        * environment-dependent, so the warning is only ever about those. */}
       <body suppressHydrationWarning>
+        {/* Firebase's browser configuration, read from the environment at
+            render. It cannot be inlined at build time because the image is
+            built before the platform supplies these, and none of it is
+            secret — it names the project rather than granting anything. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.${FIREBASE_CONFIG_GLOBAL}=${JSON.stringify(firebaseWebConfig())}`,
+          }}
+        />
         <ThemeProvider>
           <TooltipProvider delay={200}>
             {children}
