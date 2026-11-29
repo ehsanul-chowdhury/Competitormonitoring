@@ -19,6 +19,21 @@ COPY . .
 # typechecks anything that imports it. Generation never connects, but the
 # Prisma config resolves the datasource URL eagerly, so a placeholder stands
 # in until the real value is injected at runtime.
+# NEXT_PUBLIC_* values are inlined into the client bundle as the build runs,
+# not read at boot, so they have to exist here. Platform variables are only
+# present at runtime unless the build declares them, which is why the browser
+# ended up with an empty Firebase config the first time round.
+ARG NEXT_PUBLIC_FIREBASE_API_KEY
+ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_FIREBASE_APP_ID
+ARG NEXT_PUBLIC_APP_URL
+ENV NEXT_PUBLIC_FIREBASE_API_KEY=$NEXT_PUBLIC_FIREBASE_API_KEY \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+    NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID \
+    NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
+
 RUN DATABASE_URL="postgresql://placeholder" pnpm prisma generate
 RUN pnpm build
 
