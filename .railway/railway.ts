@@ -52,6 +52,14 @@ export default defineRailway(() => {
     volumeMounts: { uploads: { mountPath: "/app/storage" } },
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
+      // Railway injects its own PORT, which would otherwise override the
+      // image default and leave the service listening somewhere the domain
+      // does not point. Pinning it keeps the two in step.
+      PORT: "3000",
+      // better-auth refuses to run on its built-in default secret, and signs
+      // session cookies with this.
+      BETTER_AUTH_SECRET: preserve(),
+      BETTER_AUTH_URL: preserve(),
       // Private networking, so API traffic never leaves the project.
       NEST_API_URL: `http://${api.env.RAILWAY_PRIVATE_DOMAIN}:4100`,
       AVATAR_DIR: "/app/storage/avatars",
