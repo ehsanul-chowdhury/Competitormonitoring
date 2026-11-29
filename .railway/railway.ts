@@ -18,7 +18,10 @@ export default defineRailway(() => {
   // Page snapshots are the one thing a container cannot afford to lose: a scan
   // diffs the new page against the last snapshot, so an empty store makes every
   // page look unchanged and the feed goes quiet after each release.
-  const storage = volume("storage", { sizeMB: 5120 })
+  // 500MB is the cap on the current Railway plan. Snapshots are extracted
+  // text at a few KB each, so this holds tens of thousands of them; raise it
+  // alongside the plan if scan history ever outgrows it.
+  const storage = volume("storage", { sizeMB: 500 })
 
   const api = service("api", {
     source: github(REPO),

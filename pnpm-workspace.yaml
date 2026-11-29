@@ -5,3 +5,11 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   msw: false
+  # Prisma downloads its query engines in a postinstall, so a build without
+  # these produces a client that cannot connect. Undecided entries are only a
+  # warning locally but fail the install outright in a container.
+  "@prisma/engines": true
+  prisma: true
+  # An optional native accelerator for msgpack. BullMQ works without it, and
+  # skipping it keeps the slim image free of a C toolchain.
+  msgpackr-extract: false
