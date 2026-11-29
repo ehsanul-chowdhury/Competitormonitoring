@@ -21,14 +21,17 @@ export default defineRailway(() => {
   // 500MB is the cap on the current Railway plan. Snapshots are extracted
   // text at a few KB each, so this holds tens of thousands of them; raise it
   // alongside the plan if scan history ever outgrows it.
-  const storage = volume("storage", { sizeMB: 500, region: "iad" })
+  const snapshots = volume("snapshots", { sizeMB: 500, region: "iad" })
+  // A volume attaches to exactly one service, and user-uploaded avatars are
+  // not regenerable, so the web service gets its own rather than sharing.
+  const uploads = volume("uploads", { sizeMB: 500, region: "iad" })
 
   const api = service("api", {
     source: github(REPO),
     build: { builder: "DOCKERFILE", dockerfilePath: "apps/api/Dockerfile" },
     healthcheck: "/health",
     healthcheckTimeout: 120,
-    volumeMounts: { storage: { mountPath: "/app/storage" } },
+    volumeMounts: { snapshots: { mountPath: "/app/storage" } },
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
       REDIS_URL: cache.env.REDIS_URL,
@@ -46,7 +49,7 @@ export default defineRailway(() => {
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     healthcheck: "/login",
     healthcheckTimeout: 120,
-    volumeMounts: { storage: { mountPath: "/app/storage" } },
+    volumeMounts: { uploads: { mountPath: "/app/storage" } },
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
       // Private networking, so API traffic never leaves the project.
@@ -61,5 +64,5 @@ export default defineRailway(() => {
     },
   })
 
-  return project("intelflock", { resources: [db, cache, storage, api, web] })
+  return project("intelflock", { resources: [db, cache, snapshots, uploads, api, web] })
 })
