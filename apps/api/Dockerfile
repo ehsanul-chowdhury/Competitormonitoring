@@ -43,4 +43,9 @@ USER nestjs
 WORKDIR /app/apps/api
 EXPOSE 4100
 ENV PORT=4100
-CMD ["node", "dist/main"]
+
+# Migrations run here rather than as a separate platform step so their output
+# lands in the deploy log and the server cannot start against a schema that
+# failed to apply. `migrate deploy` is idempotent and takes an advisory lock,
+# so a restart or a second replica is safe.
+CMD ["sh", "-c", "cd /app && npx prisma migrate deploy && cd /app/apps/api && exec node dist/main"]
