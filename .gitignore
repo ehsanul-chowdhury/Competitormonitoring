@@ -45,3 +45,10 @@ Thumbs.db
 
 # agent tooling
 .claude/
+
+# Service account keys. These grant full project access, so a stray download
+# landing in the repo must never be committable.
+*serviceaccount*.json
+*service-account*.json
+*-adminsdk-*.json
+firebase-adminsdk*.json

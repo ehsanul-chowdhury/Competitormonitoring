@@ -13,3 +13,7 @@ allowBuilds:
   # An optional native accelerator for msgpack. BullMQ works without it, and
   # skipping it keeps the slim image free of a C toolchain.
   msgpackr-extract: false
+  # Firebase ships postinstall steps for these; leaving them undecided is only
+  # a warning locally but fails the install outright in a container.
+  "@firebase/util": true
+  protobufjs: true

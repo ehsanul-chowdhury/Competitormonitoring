@@ -10,6 +10,10 @@ model User {
   id            String   @id
   name          String?
   email         String   @unique
+  // Identity now comes from Firebase, but this row stays the thing the rest
+  // of the schema points at, so memberships, authored competitors and triage
+  // history survive the move. Null on rows created before it.
+  firebaseUid   String?  @unique @map("firebase_uid")
   emailVerified Boolean  @default(false)
   image         String?
   createdAt     DateTime @default(now())
