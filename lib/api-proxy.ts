@@ -1,8 +1,7 @@
 import "server-only"
-import { headers } from "next/headers"
 import { NextResponse } from "next/server"
 
-import { auth } from "@/lib/auth"
+import { getSession } from "@/lib/firebase/session"
 import { apiFetch, ApiError } from "@/lib/backend-client"
 
 /**
@@ -12,7 +11,7 @@ import { apiFetch, ApiError } from "@/lib/backend-client"
  * Client components keep calling the same `/api/...` paths with no changes.
  */
 export async function proxyToApi(path: string, init?: RequestInit) {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }

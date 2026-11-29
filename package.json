@@ -14,7 +14,8 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:seed:demo": "node scripts/seed-demo.mjs"
+    "db:seed:demo": "node scripts/seed-demo.mjs",
+    "auth:seed:dev": "node --env-file=.env.local scripts/seed-dev-user.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -22,7 +23,6 @@
     "@phosphor-icons/react": "^2.1.10",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
-    "better-auth": "^1.6.25",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

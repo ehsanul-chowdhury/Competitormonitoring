@@ -1,7 +1,7 @@
-import { cookies, headers } from "next/headers"
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 
-import { auth } from "@/lib/auth"
+import { getSession } from "@/lib/firebase/session"
 import { apiFetch } from "@/lib/backend-client"
 import { getCurrentWorkspace, getUserWorkspaces } from "@/lib/workspace"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
@@ -15,7 +15,7 @@ export default async function AppLayout({
   // Checked before touching the workspace/notifications APIs at all: an
   // unverified account has nothing to gate per-feature, so there's no reason
   // to pay for those calls before bouncing to /verify-email.
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
   if (session && !session.user.emailVerified) {
     redirect("/verify-email")
   }

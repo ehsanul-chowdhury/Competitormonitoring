@@ -4,14 +4,38 @@ import type { DecodedIdToken } from "firebase-admin/auth"
 
 import { prisma } from "@/lib/db"
 import { firebaseAuth } from "@/lib/firebase/admin"
+import { SESSION_COOKIE } from "@/lib/firebase/session-cookie"
 
-export const SESSION_COOKIE = "session"
+export { SESSION_COOKIE } from "@/lib/firebase/session-cookie"
 
 /** Long enough that people are not signed out mid-week, short enough that a
  * stolen cookie expires on its own. Firebase caps session cookies at 14 days. */
 const SESSION_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
 
-export type SessionUser = { id: string; email: string; name: string | null }
+/** Only the fields callers actually read; the rest of the row stays put. */
+function pick(row: {
+  id: string
+  email: string
+  name: string | null
+  emailVerified: boolean
+  image: string | null
+}): SessionUser {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    emailVerified: row.emailVerified,
+    image: row.image,
+  }
+}
+
+export type SessionUser = {
+  id: string
+  email: string
+  name: string | null
+  emailVerified: boolean
+  image: string | null
+}
 
 /**
  * The local user row for a verified Firebase identity.
@@ -28,7 +52,7 @@ export async function resolveUser(token: DecodedIdToken): Promise<SessionUser> {
   }
 
   const linked = await prisma.user.findUnique({ where: { firebaseUid: token.uid } })
-  if (linked) return { id: linked.id, email: linked.email, name: linked.name }
+  if (linked) return pick(linked)
 
   const existing = await prisma.user.findUnique({ where: { email } })
   if (existing) {
@@ -40,7 +64,7 @@ export async function resolveUser(token: DecodedIdToken): Promise<SessionUser> {
         emailVerified: existing.emailVerified || Boolean(token.email_verified),
       },
     })
-    return { id: updated.id, email: updated.email, name: updated.name }
+    return pick(updated)
   }
 
   const created = await prisma.user.create({
@@ -53,7 +77,7 @@ export async function resolveUser(token: DecodedIdToken): Promise<SessionUser> {
       image: token.picture ?? null,
     },
   })
-  return { id: created.id, email: created.email, name: created.name }
+  return pick(created)
 }
 
 /** Exchanges a short-lived ID token from the browser for a session cookie, so
@@ -99,4 +123,11 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   } catch {
     return null
   }
+}
+
+/** Mirrors the shape callers already destructure, so reading the session is
+ * the same expression everywhere it was before. */
+export async function getSession(): Promise<{ user: SessionUser } | null> {
+  const user = await getSessionUser()
+  return user ? { user } : null
 }

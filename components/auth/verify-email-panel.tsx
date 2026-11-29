@@ -16,7 +16,7 @@ export function VerifyEmailPanel({ email }: { email: string }) {
 
   async function handleResend() {
     setIsSending(true)
-    const { error } = await sendVerificationEmail({ email, callbackURL: "/dashboard" })
+    const { error } = await sendVerificationEmail()
     setIsSending(false)
 
     if (error) {

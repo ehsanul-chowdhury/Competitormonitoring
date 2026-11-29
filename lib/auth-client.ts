@@ -1,18 +1,166 @@
-import { createAuthClient } from "better-auth/react"
-import { emailOTPClient } from "better-auth/client/plugins"
+"use client"
 
-export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL,
-  plugins: [emailOTPClient()],
-})
+import {
+  createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  updatePassword,
+  updateProfile,
+  type User,
+} from "firebase/auth"
 
-export const {
-  signIn,
-  signUp,
-  signOut,
-  useSession,
-  updateUser,
-  changePassword,
-  sendVerificationEmail,
-  emailOtp,
-} = authClient
+import { clientAuth } from "@/lib/firebase/client"
+
+export type AuthError = { code: string; message: string }
+export type AuthResult<T = null> = { data: T | null; error: AuthError | null }
+
+/** Firebase reports a wrong address and a wrong password identically, on
+ * purpose, so an attacker cannot use the form to discover which addresses
+ * have accounts. The UI already has copy for that case. */
+const MESSAGES: Record<string, string> = {
+  "auth/invalid-credential": "Incorrect email or password.",
+  "auth/invalid-email": "That doesn't look like a valid email address.",
+  "auth/user-disabled": "That account has been disabled.",
+  "auth/email-already-in-use": "An account with that address already exists.",
+  "auth/weak-password": "Choose a longer password — at least 8 characters.",
+  "auth/too-many-requests": "Too many attempts. Wait a moment and try again.",
+  "auth/network-request-failed": "Couldn't reach the server. Check your connection.",
+  "auth/requires-recent-login": "Sign in again before changing your password.",
+}
+
+/** The code the sign-in form already branches on, so its copy keeps working. */
+const LEGACY_CODES: Record<string, string> = {
+  "auth/invalid-credential": "INVALID_EMAIL_OR_PASSWORD",
+  "auth/wrong-password": "INVALID_EMAIL_OR_PASSWORD",
+  "auth/user-not-found": "INVALID_EMAIL_OR_PASSWORD",
+}
+
+function toAuthError(error: unknown): AuthError {
+  const code = (error as { code?: string })?.code ?? "auth/unknown"
+  return {
+    code: LEGACY_CODES[code] ?? code,
+    message: MESSAGES[code] ?? "Something went wrong. Try again.",
+  }
+}
+
+/** Trades the ID token for an httpOnly cookie. Until this resolves the server
+ * has no session, so navigating earlier would bounce straight back to login. */
+async function establishSession(user: User) {
+  const idToken = await user.getIdToken()
+  const res = await fetch("/api/auth/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  })
+  if (!res.ok) throw { code: "auth/session-failed" }
+}
+
+export const signIn = {
+  async email({ email, password }: { email: string; password: string }): Promise<AuthResult> {
+    try {
+      const { user } = await signInWithEmailAndPassword(clientAuth(), email, password)
+      await establishSession(user)
+      return { data: null, error: null }
+    } catch (error) {
+      return { data: null, error: toAuthError(error) }
+    }
+  },
+}
+
+export const signUp = {
+  async email({
+    email,
+    password,
+    name,
+  }: {
+    email: string
+    password: string
+    name?: string
+  }): Promise<AuthResult> {
+    try {
+      const { user } = await createUserWithEmailAndPassword(clientAuth(), email, password)
+      if (name) await updateProfile(user, { displayName: name })
+      // Soft verification, as before: the account works straight away and the
+      // banner chases the confirmation.
+      void sendEmailVerification(user).catch(() => {})
+      await establishSession(user)
+      return { data: null, error: null }
+    } catch (error) {
+      return { data: null, error: toAuthError(error) }
+    }
+  },
+}
+
+export async function signOut(): Promise<AuthResult> {
+  try {
+    await firebaseSignOut(clientAuth())
+    await fetch("/api/auth/session", { method: "DELETE" })
+    return { data: null, error: null }
+  } catch (error) {
+    return { data: null, error: toAuthError(error) }
+  }
+}
+
+export async function updateUser({ name }: { name?: string }): Promise<AuthResult> {
+  const user = clientAuth().currentUser
+  if (!user) return { data: null, error: { code: "auth/no-user", message: "You're signed out." } }
+
+  try {
+    if (name !== undefined) await updateProfile(user, { displayName: name })
+    return { data: null, error: null }
+  } catch (error) {
+    return { data: null, error: toAuthError(error) }
+  }
+}
+
+export async function changePassword({
+  currentPassword,
+  newPassword,
+  revokeOtherSessions,
+}: {
+  currentPassword: string
+  newPassword: string
+  revokeOtherSessions?: boolean
+}): Promise<AuthResult> {
+  const user = clientAuth().currentUser
+  if (!user?.email) {
+    return { data: null, error: { code: "auth/no-user", message: "You're signed out." } }
+  }
+
+  try {
+    // Firebase requires a recent sign-in before a password change, so prove
+    // the current one rather than leaving the user with a confusing failure.
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword))
+    await updatePassword(user, newPassword)
+
+    if (revokeOtherSessions) {
+      // Revocation is a privileged operation, so the server does it and hands
+      // this device a fresh cookie in the same step.
+      const idToken = await user.getIdToken(true)
+      await fetch("/api/auth/session", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      })
+    }
+
+    return { data: null, error: null }
+  } catch (error) {
+    return { data: null, error: toAuthError(error) }
+  }
+}
+
+export async function sendVerificationEmail(): Promise<AuthResult> {
+  const user = clientAuth().currentUser
+  if (!user) return { data: null, error: { code: "auth/no-user", message: "You're signed out." } }
+
+  try {
+    await sendEmailVerification(user)
+    return { data: null, error: null }
+  } catch (error) {
+    return { data: null, error: toAuthError(error) }
+  }
+}

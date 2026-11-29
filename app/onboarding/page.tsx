@@ -1,7 +1,6 @@
-import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
-import { auth } from "@/lib/auth"
+import { getSession } from "@/lib/firebase/session"
 import { apiFetch } from "@/lib/backend-client"
 import { getCurrentWorkspace } from "@/lib/workspace"
 import { AuthShell } from "@/components/auth/auth-shell"
@@ -24,7 +23,7 @@ export default async function OnboardingPage({
   // workspace yet" alike — so without this, someone whose session has lapsed
   // is shown the setup form and only discovers it is dead when the API
   // rejects the submit with a bare "Unauthorized".
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
   if (!session) {
     redirect("/login")
   }

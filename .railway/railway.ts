@@ -56,10 +56,14 @@ export default defineRailway(() => {
       // image default and leave the service listening somewhere the domain
       // does not point. Pinning it keeps the two in step.
       PORT: "3000",
-      // better-auth refuses to run on its built-in default secret, and signs
-      // session cookies with this.
-      BETTER_AUTH_SECRET: preserve(),
-      BETTER_AUTH_URL: preserve(),
+      // Firebase verifies sign-ins and mints the session cookie this app
+      // sets; the service account is base64 because its private key is
+      // multi-line.
+      FIREBASE_SERVICE_ACCOUNT_B64: preserve(),
+      NEXT_PUBLIC_FIREBASE_API_KEY: preserve(),
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: preserve(),
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: preserve(),
+      NEXT_PUBLIC_FIREBASE_APP_ID: preserve(),
       // Private networking, so API traffic never leaves the project.
       NEST_API_URL: `http://${api.env.RAILWAY_PRIVATE_DOMAIN}:4100`,
       AVATAR_DIR: "/app/storage/avatars",
