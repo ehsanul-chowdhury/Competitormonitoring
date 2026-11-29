@@ -21,7 +21,7 @@ export default defineRailway(() => {
   // 500MB is the cap on the current Railway plan. Snapshots are extracted
   // text at a few KB each, so this holds tens of thousands of them; raise it
   // alongside the plan if scan history ever outgrows it.
-  const storage = volume("storage", { sizeMB: 500 })
+  const storage = volume("storage", { sizeMB: 500, region: "iad" })
 
   const api = service("api", {
     source: github(REPO),
