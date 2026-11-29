@@ -16,8 +16,10 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY . .
 # The client is generated from the schema, so it has to exist before the build
-# typechecks anything that imports it.
-RUN pnpm prisma generate
+# typechecks anything that imports it. Generation never connects, but the
+# Prisma config resolves the datasource URL eagerly, so a placeholder stands
+# in until the real value is injected at runtime.
+RUN DATABASE_URL="postgresql://placeholder" pnpm prisma generate
 RUN pnpm build
 
 FROM base AS runner

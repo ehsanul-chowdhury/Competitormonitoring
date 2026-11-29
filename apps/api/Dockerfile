@@ -16,8 +16,12 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY . .
 # This package generates its own client to its own output path; see the note
-# in apps/api/prisma/schema.prisma for why it cannot share the app's.
-RUN pnpm --filter api exec prisma generate --schema prisma/schema.prisma
+# in apps/api/prisma/schema.prisma for why it cannot share the app.s.
+# Generation reads the schema and never opens a connection, but the Prisma
+# config resolves the datasource URL eagerly, so a placeholder satisfies it.
+# The real value is injected at runtime.
+RUN DATABASE_URL="postgresql://placeholder" \
+    pnpm --filter api exec prisma generate --schema prisma/schema.prisma
 RUN pnpm --filter api build
 
 FROM base AS runner
