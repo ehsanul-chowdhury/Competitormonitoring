@@ -28,9 +28,12 @@ export async function POST(request: Request) {
   try {
     const user = await createSession(parsed.data.idToken)
     return NextResponse.json({ user })
-  } catch {
-    // A rejected token is the ordinary case here — expired, revoked, or for
-    // another project — and saying which would only help someone guessing.
+  } catch (error) {
+    // The caller is told nothing useful on purpose — a rejected token is the
+    // ordinary case and naming the reason only helps someone guessing. The
+    // server still needs it, though: a misconfigured deployment and a bad
+    // password look identical from the outside otherwise.
+    console.error("[auth/session] sign-in could not be verified:", error)
     return NextResponse.json({ error: "Could not verify that sign-in" }, { status: 401 })
   }
 }
