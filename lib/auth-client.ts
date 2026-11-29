@@ -2,6 +2,8 @@
 
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   EmailAuthProvider,
   reauthenticateWithCredential,
   sendEmailVerification,
@@ -29,6 +31,10 @@ const MESSAGES: Record<string, string> = {
   "auth/too-many-requests": "Too many attempts. Wait a moment and try again.",
   "auth/network-request-failed": "Couldn't reach the server. Check your connection.",
   "auth/requires-recent-login": "Sign in again before changing your password.",
+  // Shown until someone enables the provider in the Firebase console.
+  "auth/operation-not-allowed": "Google sign-in isn't enabled for this project yet.",
+  "auth/popup-closed-by-user": "Sign-in was cancelled.",
+  "auth/popup-blocked": "Your browser blocked the sign-in popup.",
 }
 
 /** The code the sign-in form already branches on, so its copy keeps working. */
@@ -62,6 +68,23 @@ export const signIn = {
   async email({ email, password }: { email: string; password: string }): Promise<AuthResult> {
     try {
       const { user } = await signInWithEmailAndPassword(clientAuth(), email, password)
+      await establishSession(user)
+      return { data: null, error: null }
+    } catch (error) {
+      return { data: null, error: toAuthError(error) }
+    }
+  },
+
+  /** Google runs in a popup rather than a redirect, so the page keeps its
+   * state and the session exchange happens in the same handler a password
+   * sign-in uses. */
+  async social({ provider }: { provider: "google"; callbackURL?: string }): Promise<AuthResult> {
+    if (provider !== "google") {
+      return { data: null, error: { code: "auth/unsupported", message: "Unsupported provider." } }
+    }
+
+    try {
+      const { user } = await signInWithPopup(clientAuth(), new GoogleAuthProvider())
       await establishSession(user)
       return { data: null, error: null }
     } catch (error) {

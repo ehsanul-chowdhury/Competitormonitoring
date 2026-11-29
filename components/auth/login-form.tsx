@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form"
 
 import { signInSchema, type SignInInput } from "@/lib/validations/auth"
 import { signIn } from "@/lib/auth-client"
+import { AuthDivider } from "@/components/auth/auth-divider"
 import { AuthTermsNotice } from "@/components/auth/auth-terms-notice"
 import {
   AUTH_HEADING_CLASSNAME,
@@ -16,6 +17,7 @@ import {
   AUTH_SUBLINE_CLASSNAME,
   AUTH_SUBMIT_CLASSNAME,
 } from "@/components/auth/auth-styles"
+import { GoogleAuthButton } from "@/components/auth/google-auth-button"
 import { LastUsedBadge } from "@/components/auth/last-used-badge"
 import {
   rememberAuthMethod,
@@ -118,6 +120,12 @@ export function LoginForm() {
               Login
             </Button>
           </div>
+        </Field>
+
+        <AuthDivider />
+
+        <Field>
+          <GoogleAuthButton />
         </Field>
 
         <AuthTermsNotice />

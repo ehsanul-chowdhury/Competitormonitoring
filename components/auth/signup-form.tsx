@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form"
 
 import { signUpSchema, type SignUpInput } from "@/lib/validations/auth"
 import { signUp } from "@/lib/auth-client"
+import { AuthDivider } from "@/components/auth/auth-divider"
 import { AuthTermsNotice } from "@/components/auth/auth-terms-notice"
 import {
   AUTH_HEADING_CLASSNAME,
@@ -16,6 +17,7 @@ import {
   AUTH_SUBLINE_CLASSNAME,
   AUTH_SUBMIT_CLASSNAME,
 } from "@/components/auth/auth-styles"
+import { GoogleAuthButton } from "@/components/auth/google-auth-button"
 import { rememberAuthMethod } from "@/components/auth/last-auth-method"
 import { PasswordInput } from "@/components/auth/password-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -140,6 +142,12 @@ export function SignUpForm() {
             {isSubmitting && <Spinner />}
             Create account
           </Button>
+        </Field>
+
+        <AuthDivider />
+
+        <Field>
+          <GoogleAuthButton label="Sign up with Google" />
         </Field>
 
         <AuthTermsNotice />
