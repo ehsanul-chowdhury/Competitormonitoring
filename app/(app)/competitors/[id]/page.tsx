@@ -1,20 +1,21 @@
-import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { ClockCounterClockwise, Link as LinkIcon } from "@phosphor-icons/react/ssr"
+import {
+  ClockCounterClockwise,
+  Link as LinkIcon,
+  Target,
+} from "@phosphor-icons/react/ssr"
 import type { ChangePriority, PageCategory, ScanStatus } from "@prisma/client"
 
 import { apiFetch, ApiError } from "@/lib/backend-client"
 import { getCurrentWorkspace } from "@/lib/workspace"
+import { PageHeader } from "@/components/app-shell/page-header"
 import { AddTrackedPageDialog } from "@/components/competitors/add-tracked-page-dialog"
 import { CompetitorSettingsPanel } from "@/components/competitors/competitor-settings-panel"
 import { DiscoverPagesDialog } from "@/components/competitors/discover-pages-dialog"
 import { PageWatchlist } from "@/components/competitors/page-watchlist"
 import { ScanHistory } from "@/components/competitors/scan-history"
-import {
-  CategoryBadge,
-  PriorityBadge,
-} from "@/components/changes/change-badges"
-import { DiffViewer } from "@/components/changes/diff-viewer"
+import { ChangeCard, type ChangeCardData } from "@/components/changes/change-card"
+import type { ChangeFeedback } from "@/components/changes/change-triage"
 import {
   Empty,
   EmptyDescription,
@@ -55,7 +56,12 @@ export default async function CompetitorDetailPage({
       summary: string
       whyItMatters: string
       recommendedAction: string
+      recommendedActions: string[]
+      aiModelUsed: string | null
+      feedback: ChangeFeedback
       diffExcerpt: string | null
+      extractedFacts: unknown
+      sourceUrl: string | null
       createdAt: string
     }[]
     recentScans: {
@@ -98,6 +104,19 @@ export default async function CompetitorDetailPage({
 
   const pagesById = new Map(trackedPages.map((page) => [page.id, page]))
 
+  // The timeline is the same briefing as the feed, narrowed to one competitor,
+  // so it renders through the same card: one place to change what a change
+  // looks like, and triage works from here too.
+  const timeline: ChangeCardData[] = changeEvents.map((change) => {
+    const page = pagesById.get(change.trackedPageId)
+    return {
+      ...change,
+      competitorName: competitor.name,
+      pageUrl: page?.url ?? `https://${competitor.domain}`,
+      pageLabel: page?.label ?? null,
+    }
+  })
+
   // Most recent change per page, taken from the already-fetched feed. A page
   // counts as "changed" only when its last scan surfaced something, not when it
   // changed at any point in its history.
@@ -127,38 +146,35 @@ export default async function CompetitorDetailPage({
   })
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-medium">{competitor.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            <Link href="/competitors" className="hover:underline">
-              {workspace.name}
-            </Link>{" "}
-            / {competitor.domain}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <DiscoverPagesDialog
-            competitorId={competitor.id}
-            workspaceId={workspace.id}
-          />
-          <AddTrackedPageDialog
-            competitorId={competitor.id}
-            workspaceId={workspace.id}
-          />
-        </div>
-      </header>
+    <>
+      <PageHeader
+        icon={Target}
+        title={competitor.name}
+        meta={competitor.domain}
+        back={{ href: "/competitors", label: "competitors" }}
+        action={
+          <>
+            <DiscoverPagesDialog
+              competitorId={competitor.id}
+              workspaceId={workspace.id}
+            />
+            <AddTrackedPageDialog
+              competitorId={competitor.id}
+              workspaceId={workspace.id}
+            />
+          </>
+        }
+      />
 
       <Tabs defaultValue="timeline">
-        <TabsList className="rounded-full">
-          <TabsTrigger value="timeline" className="rounded-full">
+        <TabsList>
+          <TabsTrigger value="timeline">
             Timeline
           </TabsTrigger>
-          <TabsTrigger value="pages" className="rounded-full">
+          <TabsTrigger value="pages">
             Pages
           </TabsTrigger>
-          <TabsTrigger value="settings" className="rounded-full">
+          <TabsTrigger value="settings">
             Settings
           </TabsTrigger>
         </TabsList>
@@ -179,43 +195,9 @@ export default async function CompetitorDetailPage({
             </Empty>
           ) : (
             <div className="flex flex-col gap-3">
-              {changeEvents.map((change) => {
-                const page = pagesById.get(change.trackedPageId)
-                return (
-                <div
-                  key={change.id}
-                  className="flex flex-col gap-2 rounded-2xl bg-card p-6 ring-1 ring-foreground/10"
-                >
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    <span>{change.createdAt.toLocaleString()}</span>
-                    <PriorityBadge priority={change.priority} />
-                    <CategoryBadge category={change.category} />
-                  </div>
-                  {page && (
-                    <a
-                      href={page.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
-                    >
-                      <LinkIcon className="size-3" />
-                      {page.label || page.url}
-                    </a>
-                  )}
-                  <p className="text-sm font-medium">{change.summary}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {change.whyItMatters}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      Recommended:{" "}
-                    </span>
-                    {change.recommendedAction}
-                  </p>
-                  <DiffViewer diffExcerpt={change.diffExcerpt} />
-                </div>
-                )
-              })}
+              {timeline.map((change) => (
+                <ChangeCard key={change.id} change={change} workspaceId={workspace.id} />
+              ))}
             </div>
           )}
         </TabsContent>
@@ -257,6 +239,6 @@ export default async function CompetitorDetailPage({
           />
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   )
 }

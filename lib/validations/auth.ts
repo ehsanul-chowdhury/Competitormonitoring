@@ -26,6 +26,18 @@ export const signInSchema = z.object({
 })
 export type SignInInput = z.infer<typeof signInSchema>
 
+/** The email-first screens collect nothing but an address before sending a
+ * code, so they cannot reuse signInSchema and its required password. */
+export const emailOnlySchema = z.object({
+  email: z.email("Enter a valid email address"),
+})
+export type EmailOnlyInput = z.infer<typeof emailOnlySchema>
+
+export const otpSchema = z.object({
+  otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+})
+export type OtpInput = z.infer<typeof otpSchema>
+
 export const createWorkspaceSchema = z.object({
   name: z
     .string()

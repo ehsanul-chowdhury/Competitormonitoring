@@ -244,3 +244,75 @@ export function buildMeaningfulDiff(ops: DiffOp[]): MeaningfulDiff | null {
     excerpt: excerptParts.join("\n").slice(0, MAX_EXCERPT_LENGTH),
   }
 }
+
+/** Anchor text short enough to be furniture ("read more", "blog") matches far
+ * too much to identify anything. */
+const MIN_ANCHOR_LENGTH = 12
+
+const ANCHOR_PATTERN = /<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
+
+export type PageLink = { href: string; text: string }
+
+/**
+ * Links in the page's own content, with navigation and footers dropped the
+ * same way extractText drops them. Used to point a change at the thing that
+ * changed rather than at the index it was listed on.
+ */
+export function extractLinks(html: string): PageLink[] {
+  const body = html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|nav|footer|noscript)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+
+  const links: PageLink[] = []
+  for (const match of body.matchAll(ANCHOR_PATTERN)) {
+    const href = match[1].trim()
+    const text = decodeEntities(match[2].replace(/<[^>]+>/g, " "))
+      .replace(/\s+/g, " ")
+      .trim()
+    if (href && text) links.push({ href, text })
+  }
+  return links
+}
+
+/**
+ * The URL of the item a change is actually about.
+ *
+ * An index page — a blog listing, a changelog, a customer story roll-up —
+ * changes because one entry appeared on it, and linking the reader back to the
+ * index leaves them to find that entry among hundreds. When the added copy
+ * matches the anchor text of a link on the page, that link is the real
+ * destination. Null when nothing matches, which is the normal case for a
+ * pricing table or a hero rewrite: those genuinely live on the tracked page.
+ */
+export function findSourceUrl(
+  html: string,
+  addedText: string,
+  pageUrl: string
+): string | null {
+  const haystack = addedText.toLowerCase()
+  if (!haystack.trim()) return null
+
+  let best: { href: string; length: number } | null = null
+
+  for (const link of extractLinks(html)) {
+    if (link.text.length < MIN_ANCHOR_LENGTH) continue
+    if (!haystack.includes(link.text.toLowerCase())) continue
+    // The longest matching anchor is the most specific one: a post's title
+    // beats a category label that happens to sit inside it.
+    if (!best || link.text.length > best.length) {
+      best = { href: link.href, length: link.text.length }
+    }
+  }
+
+  if (!best) return null
+
+  try {
+    const resolved = new URL(best.href, pageUrl)
+    if (resolved.protocol !== "http:" && resolved.protocol !== "https:") return null
+    // A link off to another site is somebody else's page, not this change.
+    if (resolved.hostname !== new URL(pageUrl).hostname) return null
+    return resolved.href === pageUrl ? null : resolved.href
+  } catch {
+    return null
+  }
+}

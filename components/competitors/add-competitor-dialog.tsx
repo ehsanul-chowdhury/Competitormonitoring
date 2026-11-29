@@ -176,8 +176,10 @@ export function AddCompetitorDialog({
         if (!next) resetAll()
       }}
     >
+      {/* Both the default trigger and every caller-supplied one render a real
+          <button>, so the trigger stays native: telling Base UI otherwise
+          makes it add role="button" on top of one that already has it. */}
       <DialogTrigger
-        nativeButton={!trigger}
         render={
           trigger ?? (
             <Button className="rounded-full">

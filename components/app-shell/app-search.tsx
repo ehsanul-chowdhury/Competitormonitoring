@@ -27,7 +27,7 @@ import {
 const NAV_TARGETS = [
   { href: "/dashboard", label: "Overview", keywords: "dashboard home", icon: SquaresFour },
   { href: "/competitors", label: "Competitors", keywords: "companies tracked", icon: Buildings },
-  { href: "/notifications", label: "Notifications", keywords: "changes alerts feed", icon: BellSimple },
+  { href: "/notifications", label: "Change feed", keywords: "changes alerts notifications", icon: BellSimple },
   { href: "/team", label: "Team", keywords: "workspace members invite roles settings", icon: UsersThree },
   { href: "/integrations", label: "Integrations", keywords: "connect apps tools", icon: Plug },
 ]
@@ -44,7 +44,17 @@ const HIT_GROUP_LABEL = {
   change: "Changes",
 } as const
 
-export function TopbarSearch() {
+/** True when the keystroke belongs to whatever the user is typing into, so a
+ * bare "/" shortcut never swallows a slash meant for a field. */
+function isTypingTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+  )
+}
+
+export function AppSearch() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -53,7 +63,16 @@ export function TopbarSearch() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      const isCommandK =
+        (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k"
+      const isSlash =
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isTypingTarget(event.target)
+
+      if (isCommandK || isSlash) {
         event.preventDefault()
         setOpen((value) => !value)
       }
@@ -100,8 +119,6 @@ export function TopbarSearch() {
   }
 
   const trimmedQuery = query.trim()
-  // Derived rather than stored, so an empty input shows nothing without the
-  // effect having to clear state.
   const visibleHits = trimmedQuery ? hits : []
   const isSearching = Boolean(trimmedQuery) && isLoading
 
@@ -125,12 +142,15 @@ export function TopbarSearch() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-10 w-full max-w-sm items-center gap-2 rounded-lg border border-input px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/60"
+        aria-label="Search"
+        className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-card px-3 text-sm text-muted-foreground shadow-xs transition-colors hover:bg-sidebar-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
       >
         <MagnifyingGlass className="size-4 shrink-0" />
-        <span className="flex-1 text-left">Search…</span>
-        <kbd className="flex h-6 items-center rounded-md bg-muted px-1.5 text-xs font-medium">
-          ⌘ k
+        <span className="flex-1 text-left group-data-[collapsible=icon]:hidden">
+          Search
+        </span>
+        <kbd className="flex size-5 items-center justify-center rounded border border-sidebar-border bg-muted text-[11px] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">
+          /
         </kbd>
       </button>
 

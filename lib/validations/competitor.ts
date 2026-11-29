@@ -23,6 +23,12 @@ export function domainFromInput(input: string): string {
   }
 }
 
+/** Cheap client-side check for "is this a website address at all", used to
+ * gate Continue buttons before the server-side schema sees the value. */
+export function looksLikeDomain(input: string): boolean {
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(domainFromInput(input))
+}
+
 export const createCompetitorSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
   domain: z

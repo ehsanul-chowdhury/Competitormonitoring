@@ -2,73 +2,169 @@ import { Injectable } from "@nestjs/common"
 
 import { PrismaService } from "../prisma/prisma.service.js"
 import { scopedDb } from "../prisma/scoped-db.js"
-import { askDeepSeek, isDeepSeekConfigured } from "./lib/deepseek.js"
-import type { ChatMessage } from "./lib/deepseek.js"
+import { askClaude, isAiConfigured } from "./lib/anthropic.js"
+import type { ChatMessage } from "./lib/anthropic.js"
+import { suggestCompetitors } from "./lib/suggest-competitors.js"
+import { retrieveWorkspaceContext, type WorkspaceContext } from "./ai.retrieval.js"
+import type { CompetitorSuggestionsInput } from "./ai.validation.js"
 
 const PLACEHOLDER_REPLY =
-  "I'm not connected to an AI model yet. Add a DeepSeek API key to enable real answers here."
+  "I'm not connected to an AI model yet. Add an Anthropic API key to enable real answers here."
+
+export type ChatSource = {
+  marker: number
+  changeId: string
+  competitorId: string
+  competitorName: string
+  summary: string
+  priority: string
+  createdAt: Date
+}
+
+function formatDate(date: Date) {
+  return date.toISOString().slice(0, 10)
+}
+
+function buildPrompt(workspaceName: string, context: WorkspaceContext) {
+  const { competitors, changes, totalChanges } = context
+
+  const competitorLines = competitors.length
+    ? competitors
+        .map((c) => {
+          const last = c.lastChangeAt ? `last change ${formatDate(c.lastChangeAt)}` : "no changes yet"
+          const urgent = c.urgentCount > 0 ? `, ${c.urgentCount} high/critical` : ""
+          return `- ${c.name} (${c.domain})${c.isActive ? "" : " [paused]"} — ${c.changeCount} changes${urgent}, ${last}`
+        })
+        .join("\n")
+    : "(no competitors tracked yet)"
+
+  // Numbered so the model has something stable to cite. The numbers are the
+  // contract between the prompt and the citation chips in the UI.
+  const changeLines = changes.length
+    ? changes
+        .map(
+          (c, index) =>
+            `[${index + 1}] ${formatDate(c.createdAt)} · ${c.competitorName} · ${c.priority}/${c.category}\n    What changed: ${c.summary}\n    Why it matters: ${c.whyItMatters}\n    Recommended: ${c.recommendedAction}${c.pageUrl ? `\n    Page: ${c.pageUrl}` : ""}`
+        )
+        .join("\n")
+    : "(no changes detected yet)"
+
+  return `You are the IntelFlock analyst for the "${workspaceName}" workspace. You help this team understand what their tracked competitors are doing and what to do about it.
+
+Rules:
+- Answer only from the data below. If it is not there, say so plainly and suggest what would need to be tracked to answer it.
+- Cite the evidence for every factual claim using its bracket number, like [3]. Cite the specific change, not a range.
+- Lead with the answer. Then the reasoning. Keep it tight — short paragraphs or bullets, no preamble.
+- When the team asks what to do, give a concrete next step tied to a specific change, not generic advice.
+- Never invent competitors, dates, numbers, or pages. ${totalChanges} changes exist in total; you are shown the ones relevant to this question.
+
+Tracked competitors (${competitors.length}):
+${competitorLines}
+
+Relevant changes:
+${changeLines}`
+}
 
 @Injectable()
 export class AiService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async buildSystemPrompt(workspaceId: string, workspaceName: string) {
-    const db = scopedDb(this.prisma, workspaceId)
+  /** Starter questions built from what this workspace actually contains, so
+   * the empty state suggests something that will return a real answer rather
+   * than a generic prompt that lands on nothing. Deterministic on purpose:
+   * it costs no model call and works before a key is configured. */
+  async suggestions(workspaceId: string): Promise<string[]> {
+    const context = await retrieveWorkspaceContext(this.prisma, workspaceId, "")
+    const { competitors, totalChanges } = context
 
-    const [competitors, recentChanges] = await Promise.all([
-      db.competitor.findMany({
-        select: { name: true, domain: true, isActive: true },
-        orderBy: { createdAt: "desc" },
-        take: 20,
+    if (!competitors.length) {
+      return ["How does IntelFlock decide which pages to watch?"]
+    }
+    if (totalChanges === 0) {
+      return [
+        "What will you tell me once a competitor changes something?",
+        `Which pages are you watching on ${competitors[0].name}?`,
+      ]
+    }
+
+    const busiest = [...competitors].sort((a, b) => b.changeCount - a.changeCount)[0]
+    const urgent = competitors.find((c) => c.urgentCount > 0)
+
+    const ideas = [
+      urgent
+        ? `What did ${urgent.name} change that needs my attention?`
+        : `Catch me up on ${busiest.name}`,
+      "What should I act on first this week?",
+      "Has anyone changed their pricing recently?",
+      competitors.length > 1
+        ? "Which competitor moved the most this month?"
+        : `What has ${busiest.name} been shipping?`,
+    ]
+
+    return ideas.slice(0, 4)
+  }
+
+  /** Competitors to offer during onboarding, worked out from the business's
+   * own website. Returns `configured: false` when no model is wired up, which
+   * is how the wizard knows to send people straight to the manual form rather
+   * than claim it found nothing. */
+  async competitorSuggestions(workspaceId: string, input: CompetitorSuggestionsInput) {
+    const [workspace, tracked] = await Promise.all([
+      this.prisma.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { name: true, productProfile: true },
       }),
-      db.changeEvent.findMany({
-        select: {
-          summary: true,
-          whyItMatters: true,
-          priority: true,
-          category: true,
-          createdAt: true,
-          competitor: { select: { name: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 25,
-      }),
+      scopedDb(this.prisma, workspaceId).competitor.findMany({ select: { domain: true } }),
     ])
 
-    const competitorLines = competitors.length
-      ? competitors.map((c) => `- ${c.name} (${c.domain})${c.isActive ? "" : " [paused]"}`).join("\n")
-      : "(no competitors tracked yet)"
+    const suggestions = await suggestCompetitors({
+      businessName: input.businessName?.trim() || workspace.name,
+      site: input.site,
+      description: input.description?.trim() || workspace.productProfile,
+      exclude: tracked.map((competitor) => competitor.domain),
+    })
 
-    const changeLines = recentChanges.length
-      ? recentChanges
-          .map(
-            (c) =>
-              `- [${c.priority}/${c.category}] ${c.competitor.name}: ${c.summary}. ${c.whyItMatters}`
-          )
-          .join("\n")
-      : "(no changes detected yet)"
-
-    return `You are the IntelFlock assistant for the "${workspaceName}" workspace. Answer questions about the competitors this team tracks and the changes detected on their pages. Be concise and specific, and use only the data below. If something isn't in it, say you don't have that information yet.
-
-Tracked competitors:
-${competitorLines}
-
-Recent changes:
-${changeLines}`
+    return { suggestions, configured: isAiConfigured() }
   }
 
   async chat(workspaceId: string, messages: ChatMessage[]) {
-    if (!isDeepSeekConfigured()) {
-      return { reply: PLACEHOLDER_REPLY, configured: false }
-    }
-
     const workspace = await this.prisma.workspace.findUniqueOrThrow({
       where: { id: workspaceId },
       select: { name: true },
     })
 
-    const systemPrompt = await this.buildSystemPrompt(workspaceId, workspace.name)
-    const reply = await askDeepSeek([{ role: "system", content: systemPrompt }, ...messages])
-    return { reply, configured: true }
+    // Retrieval keys off the newest user turn, which is what the answer has
+    // to address; earlier turns stay in the message history for continuity.
+    const question = [...messages].reverse().find((m) => m.role === "user")?.content ?? ""
+    const context = await retrieveWorkspaceContext(this.prisma, workspaceId, question)
+
+    const sources: ChatSource[] = context.changes.map((change, index) => ({
+      marker: index + 1,
+      changeId: change.id,
+      competitorId: change.competitorId,
+      competitorName: change.competitorName,
+      summary: change.summary,
+      priority: change.priority,
+      createdAt: change.createdAt,
+    }))
+
+    if (!isAiConfigured()) {
+      return { reply: PLACEHOLDER_REPLY, configured: false, sources: [] as ChatSource[] }
+    }
+
+    const systemPrompt = buildPrompt(workspace.name, context)
+    const reply = await askClaude([{ role: "system", content: systemPrompt }, ...messages])
+
+    // Only hand back the sources the answer actually cited, so the UI never
+    // shows a reference the reader cannot find in the text.
+    const cited = new Set(
+      [...reply.matchAll(/\[(\d{1,2})\]/g)].map((match) => Number(match[1]))
+    )
+
+    return {
+      reply,
+      configured: true,
+      sources: sources.filter((source) => cited.has(source.marker)),
+    }
   }
 }

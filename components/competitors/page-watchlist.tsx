@@ -125,7 +125,7 @@ export function PageWatchlist({
   )
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
+    <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card">
       <div>
         <h2 className="text-sm font-medium">Page watchlist</h2>
         <p className="text-sm text-muted-foreground">
@@ -180,9 +180,9 @@ export function PageWatchlist({
             setPage(1)
           }}
         >
-          <TabsList className="rounded-full">
+          <TabsList>
             {STATUS_TABS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value} className="rounded-full">
+              <TabsTrigger key={tab.value} value={tab.value}>
                 {tab.label}
               </TabsTrigger>
             ))}

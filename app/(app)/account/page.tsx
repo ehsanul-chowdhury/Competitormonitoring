@@ -1,8 +1,11 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
+import { Gear } from "@phosphor-icons/react/ssr"
+
 import { auth } from "@/lib/auth"
 import { resolveDisplayName } from "@/lib/utils"
+import { PageHeader } from "@/components/app-shell/page-header"
 import { ChangePasswordForm } from "@/components/account/change-password-form"
 import { ProfileForm } from "@/components/account/profile-form"
 
@@ -15,13 +18,12 @@ export default async function AccountPage() {
   const { user } = session
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-      <header>
-        <h1 className="text-xl font-semibold">Account</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage your profile and how you sign in.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        icon={Gear}
+        title="Account"
+        meta="Profile and sign-in"
+      />
 
       <ProfileForm
         name={resolveDisplayName(user.name, user.email)}
@@ -30,6 +32,6 @@ export default async function AccountPage() {
       />
 
       <ChangePasswordForm />
-    </div>
+    </>
   )
 }

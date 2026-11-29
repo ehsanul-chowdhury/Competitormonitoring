@@ -49,6 +49,10 @@ export class CompetitorsService {
         },
         orderBy: { createdAt: "desc" },
       }),
+      // Selects everything the shared change card renders, so a competitor's
+      // timeline shows the same full briefing — the action list, the triage
+      // state, the unanalysed notice — as the feed does, instead of a thinner
+      // copy that drifts from it.
       db.changeEvent.findMany({
         where: { competitorId: competitor.id },
         select: {
@@ -58,7 +62,12 @@ export class CompetitorsService {
           priority: true,
           summary: true,
           whyItMatters: true,
+          extractedFacts: true,
+          sourceUrl: true,
           recommendedAction: true,
+          recommendedActions: true,
+          aiModelUsed: true,
+          feedback: true,
           diffExcerpt: true,
           createdAt: true,
         },

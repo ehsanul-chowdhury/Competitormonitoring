@@ -45,9 +45,10 @@ export class WorkspacesController {
   @Post()
   create(
     @CurrentUser() user: AuthenticatedUser,
-    @Body(new ZodValidationPipe(createWorkspaceSchema)) body: { name: string }
+    @Body(new ZodValidationPipe(createWorkspaceSchema))
+    body: { name: string; productProfile?: string }
   ) {
-    return this.workspaces.create(body.name, user.id)
+    return this.workspaces.create(body.name, user.id, body.productProfile)
   }
 
   @UseGuards(MembershipGuard, AdminGuard)

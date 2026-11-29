@@ -9,6 +9,10 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // Railway runs this as a container, and the default build leaves the whole
+  // workspace behind to be copied in. Standalone emits just the server and the
+  // files it actually reached for.
+  output: "standalone",
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },

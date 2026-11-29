@@ -28,7 +28,11 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn("antialiased font-sans", GeistSans.variable, GeistMono.variable)}
     >
-      <body>
+      {/* Extensions such as Grammarly and password managers write their own
+       * attributes onto <body> before React hydrates, which React then
+       * reports as a mismatch it cannot patch. Nothing we render here is
+       * environment-dependent, so the warning is only ever about those. */}
+      <body suppressHydrationWarning>
         <ThemeProvider>
           <TooltipProvider delay={200}>
             {children}

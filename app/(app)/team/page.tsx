@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation"
 import type { WorkspaceRole } from "@prisma/client"
+import { UsersThree } from "@phosphor-icons/react/ssr"
 
 import { apiFetch } from "@/lib/backend-client"
 import { getCurrentWorkspace, getUserWorkspaces } from "@/lib/workspace"
+import { PageHeader } from "@/components/app-shell/page-header"
 import { InvitationList } from "@/components/team/invitation-list"
 import { InviteMemberForm } from "@/components/team/invite-member-form"
 import { MemberList } from "@/components/team/member-list"
@@ -40,23 +42,22 @@ export default async function TeamPage() {
   }))
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
-      <header>
-        <h1 className="text-xl font-semibold">Team</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage members, invitations, and settings for {workspace.name}.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        icon={UsersThree}
+        title="Team"
+        meta={workspace.name}
+      />
 
       <Tabs defaultValue="members">
-        <TabsList className="rounded-full">
-          <TabsTrigger value="members" className="rounded-full">
+        <TabsList>
+          <TabsTrigger value="members">
             Members
           </TabsTrigger>
-          <TabsTrigger value="invitations" className="rounded-full">
+          <TabsTrigger value="invitations">
             Invitations
           </TabsTrigger>
-          <TabsTrigger value="settings" className="rounded-full">
+          <TabsTrigger value="settings">
             Settings
           </TabsTrigger>
         </TabsList>
@@ -96,6 +97,6 @@ export default async function TeamPage() {
           />
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   )
 }

@@ -93,7 +93,7 @@ export function ProfileForm({
   return (
     <form
       onSubmit={onSave}
-      className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-foreground/10"
+      className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card"
     >
       <div>
         <h2 className="text-sm font-medium">Profile</h2>
@@ -153,7 +153,7 @@ export function ProfileForm({
         </div>
       </div>
 
-      <FieldGroup>
+      <FieldGroup className="max-w-xl">
         <Field>
           <FieldLabel htmlFor="account-name">Name</FieldLabel>
           <Input

@@ -1,10 +1,11 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { Buildings, Link as LinkIcon, Scan } from "@phosphor-icons/react/ssr"
+import { Buildings, Link as LinkIcon, Scan, Target } from "@phosphor-icons/react/ssr"
 
 import { apiFetch } from "@/lib/backend-client"
 import { getCurrentWorkspace } from "@/lib/workspace"
 import { cn, formatCompactRelativeTime } from "@/lib/utils"
+import { PageHeader } from "@/components/app-shell/page-header"
 import { AddCompetitorDialog } from "@/components/competitors/add-competitor-dialog"
 import { CompetitorLogo } from "@/components/competitors/competitor-logo"
 import { CompetitorRowActions } from "@/components/competitors/competitor-row-actions"
@@ -62,16 +63,17 @@ export default async function CompetitorsPage() {
   }))
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Competitors</h1>
-          <p className="text-sm text-muted-foreground">
-            Monitor public websites and track what changes.
-          </p>
-        </div>
-        <AddCompetitorDialog workspaceId={workspace.id} />
-      </header>
+    <>
+      <PageHeader
+        icon={Target}
+        title="Competitors"
+        meta={
+          competitors.length
+            ? `${competitors.length} tracked`
+            : "None tracked yet"
+        }
+        action={<AddCompetitorDialog workspaceId={workspace.id} />}
+      />
 
       {!competitors.length ? (
         <Empty className="flex-1">
@@ -175,6 +177,6 @@ export default async function CompetitorsPage() {
           })}
         </div>
       )}
-    </div>
+    </>
   )
 }

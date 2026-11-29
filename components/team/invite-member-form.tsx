@@ -62,7 +62,7 @@ export function InviteMemberForm({ workspaceId }: { workspaceId: string }) {
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-foreground/10"
+      className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card"
     >
       <div>
         <h2 className="text-sm font-medium">Invite member</h2>

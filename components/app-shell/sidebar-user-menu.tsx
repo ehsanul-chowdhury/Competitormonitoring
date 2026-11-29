@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Gear, SignOut } from "@phosphor-icons/react/ssr"
+import { DotsThree, Gear, SignOut } from "@phosphor-icons/react/ssr"
 
 import { signOut } from "@/lib/auth-client"
 import { cn, avatarToneForName, resolveDisplayName } from "@/lib/utils"
@@ -15,14 +15,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-export function TopbarUserMenu({
+const ROLE_LABELS = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+} as const
+
+export type WorkspaceRoleName = keyof typeof ROLE_LABELS
+
+export function SidebarUserMenu({
   userEmail,
   userName,
   userImage,
+  role,
 }: {
   userEmail: string
   userName?: string | null
   userImage?: string | null
+  role?: WorkspaceRoleName
 }) {
   const router = useRouter()
   const displayName = resolveDisplayName(userName, userEmail)
@@ -39,19 +49,35 @@ export function TopbarUserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button type="button" className="outline-none" aria-label="Account menu">
-            <Avatar className="size-9">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left outline-none transition-colors hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+            aria-label="Account menu"
+          >
+            <Avatar className="size-8 shrink-0">
               {userImage && <AvatarImage src={userImage} alt="" />}
-              <AvatarFallback
-                className={cn("font-semibold", tone)}
-              >
+              <AvatarFallback className={cn("text-xs font-semibold", tone)}>
                 {initial}
               </AvatarFallback>
             </Avatar>
+            <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+              <span className="truncate text-sm leading-5 font-semibold tracking-[-0.01em]">
+                {displayName}
+              </span>
+              {role && (
+                <span className="truncate text-xs leading-4 text-muted-foreground">
+                  {ROLE_LABELS[role]}
+                </span>
+              )}
+            </span>
+            <DotsThree
+              weight="bold"
+              className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
+            />
           </button>
         }
       />
-      <DropdownMenuContent align="end" className="w-64 p-1.5">
+      <DropdownMenuContent align="start" side="top" className="w-60 p-1.5">
         <div className="flex items-center gap-2.5 px-2 py-2">
           <Avatar className="size-9 shrink-0">
             {userImage && <AvatarImage src={userImage} alt="" />}
@@ -80,7 +106,7 @@ export function TopbarUserMenu({
           render={<Link href="/account" />}
         >
           <Gear className="size-4" />
-          Settings
+          Account settings
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />

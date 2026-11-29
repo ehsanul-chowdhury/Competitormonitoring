@@ -53,7 +53,7 @@ export function VerifyEmailPanel({ email }: { email: string }) {
         size="lg"
         onClick={handleResend}
         disabled={isSending}
-        className="w-full bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+        className="h-14 w-full rounded-xl text-[0.9375rem] font-semibold"
       >
         {isSending && <Spinner />}
         Resend email

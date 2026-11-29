@@ -1,0 +1,39 @@
+# Next.js web app. The Nest API ships from apps/api/Dockerfile.
+FROM node:22-slim AS base
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /app
+
+# Dependencies resolve from the lockfile alone, so this layer is reused on any
+# change that does not touch the manifests.
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json ./apps/api/
+RUN pnpm install --frozen-lockfile
+
+FROM base AS build
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY . .
+# The client is generated from the schema, so it has to exist before the build
+# typechecks anything that imports it.
+RUN pnpm prisma generate
+RUN pnpm build
+
+FROM base AS runner
+ENV NODE_ENV=production
+# Never run as root in a container that serves public traffic.
+RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
+
+COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=build --chown=nextjs:nodejs /app/public ./public
+# Seeding runs against the deployed database, so the script and its client
+# come along rather than being rebuilt on the host.
+COPY --from=build --chown=nextjs:nodejs /app/scripts ./scripts
+COPY --from=build --chown=nextjs:nodejs /app/prisma ./prisma
+
+USER nextjs
+EXPOSE 3000
+ENV PORT=3000 HOSTNAME=0.0.0.0
+CMD ["node", "server.js"]

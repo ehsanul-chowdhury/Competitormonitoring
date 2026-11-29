@@ -5,8 +5,10 @@ import {
   PaperPlaneTilt,
   WebhooksLogo,
   Lightning,
+  Plug,
 } from "@phosphor-icons/react/ssr"
 
+import { PageHeader } from "@/components/app-shell/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 
@@ -51,18 +53,18 @@ const PLANNED_INTEGRATIONS = [
 
 export default function IntegrationsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
-      <header>
-        <h1 className="text-xl font-semibold">Integrations</h1>
-        <p className="text-sm text-muted-foreground">
-          Connect IntelFlock to the tools your team already uses.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        icon={Plug}
+        title="Integrations"
+        meta={`${PLANNED_INTEGRATIONS.length} planned`}
+        description="Connect IntelFlock to the tools your team already uses. None of these are live yet — the change feed and email are the delivery routes today."
+      />
 
       <div className="grid gap-3 sm:grid-cols-2">
         {PLANNED_INTEGRATIONS.map((integration) => (
           <Card key={integration.name} className="gap-3">
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex flex-row items-center justify-between">
               <div
                 className={`flex size-10 items-center justify-center rounded-lg ${integration.tint}`}
               >
@@ -79,6 +81,6 @@ export default function IntegrationsPage() {
           </Card>
         ))}
       </div>
-    </div>
+    </>
   )
 }

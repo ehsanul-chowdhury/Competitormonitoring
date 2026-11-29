@@ -32,7 +32,7 @@ function WorkspaceAvatar({ name, className }: { name: string; className?: string
   return (
     <span
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground text-[11px] font-semibold text-background",
+        "flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-[11px] font-semibold text-brand",
         className
       )}
     >
@@ -44,9 +44,13 @@ function WorkspaceAvatar({ name, className }: { name: string; className?: string
 export function WorkspaceSwitcher({
   workspaces,
   activeWorkspaceId,
+  compact = false,
 }: {
   workspaces: SwitchableWorkspace[]
   activeWorkspaceId: string
+  /** Sits inside the brand lockup, which already shows which workspace is
+   * active, so the trigger shrinks to the affordance to change it. */
+  compact?: boolean
 }) {
   const router = useRouter()
   const [switchingId, setSwitchingId] = useState<string | null>(null)
@@ -77,16 +81,27 @@ export function WorkspaceSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button
-            type="button"
-            className="flex w-full items-center gap-2 rounded-xl bg-background p-2 text-left ring-1 ring-border transition-colors hover:bg-muted/60 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-1 group-data-[collapsible=icon]:ring-0"
-          >
-            <WorkspaceAvatar name={active.name} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold group-data-[collapsible=icon]:hidden">
-              {active.name}
-            </span>
-            <CaretUpDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-          </button>
+          compact ? (
+            <button
+              type="button"
+              aria-label={`Switch workspace, currently ${active.name}`}
+              className="-mx-1 flex min-w-0 max-w-full items-center gap-0.5 rounded px-1 text-left text-xs leading-4 text-muted-foreground transition-colors hover:text-foreground aria-expanded:text-foreground group-data-[collapsible=icon]:hidden"
+            >
+              <span className="truncate">{active.name}</span>
+              <CaretUpDown className="size-3.5 shrink-0" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-card px-2.5 text-left transition-colors hover:border-brand/40 hover:bg-sidebar-accent/50 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:shadow-none"
+            >
+              <WorkspaceAvatar name={active.name} />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-[-0.014em] group-data-[collapsible=icon]:hidden">
+                {active.name}
+              </span>
+              <CaretUpDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+            </button>
+          )
         }
       />
       <DropdownMenuContent align="start" className="w-64 p-0">
@@ -100,7 +115,7 @@ export function WorkspaceSwitcher({
               className="gap-2.5 px-2 py-2"
               onClick={() => onSelect(workspace.id)}
             >
-              <WorkspaceAvatar name={workspace.name} className="size-8 rounded-lg text-xs" />
+              <WorkspaceAvatar name={workspace.name} className="size-8 rounded-full text-xs" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">{workspace.name}</span>
                 <span className="truncate text-xs text-muted-foreground">

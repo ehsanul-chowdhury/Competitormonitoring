@@ -4,6 +4,10 @@ import { z } from "zod"
 
 export const createWorkspaceSchema = z.object({
   name: z.string().trim().min(2, "Workspace name must be at least 2 characters").max(60),
+  // Captured during onboarding and fed straight into change analysis, which
+  // needs to know what this team sells to say "cheaper than your comparable
+  // plan" instead of only describing the competitor's page.
+  productProfile: z.string().trim().max(2000).optional(),
 })
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>
 

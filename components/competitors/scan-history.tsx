@@ -55,7 +55,7 @@ function statusText(status: ScanStatus, changeCount: number) {
 
 export function ScanHistory({ scans }: { scans: ScanHistoryEntry[] }) {
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
+    <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card">
       <div>
         <h2 className="text-sm font-medium">Scan history</h2>
         <p className="text-sm text-muted-foreground">

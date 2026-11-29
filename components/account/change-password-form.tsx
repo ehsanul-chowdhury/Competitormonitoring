@@ -66,7 +66,7 @@ export function ChangePasswordForm() {
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-foreground/10"
+      className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -86,7 +86,7 @@ export function ChangePasswordForm() {
         </Button>
       </div>
 
-      <FieldGroup>
+      <FieldGroup className="max-w-xl">
         {formError && (
           <Alert variant="destructive">
             <AlertDescription>{formError}</AlertDescription>

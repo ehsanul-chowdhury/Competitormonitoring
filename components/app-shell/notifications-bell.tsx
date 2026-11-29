@@ -22,39 +22,63 @@ export type RecentChange = {
   isRecent: boolean
 }
 
-export function NotificationsBell({ changes }: { changes: RecentChange[] }) {
-  const unreadCount = changes.filter((change) => change.isRecent).length
-
+/**
+ * The bell carries the review queue, so its count is how many changes are
+ * still waiting on someone rather than how many arrived recently. A number
+ * nobody can bring down isn't worth a badge.
+ */
+export function NotificationsBell({
+  changes,
+  reviewCount,
+}: {
+  changes: RecentChange[]
+  reviewCount: number
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative size-10 rounded-full border border-border bg-card hover:bg-sidebar-accent/60"
+            aria-label={
+              reviewCount > 0
+                ? `Change feed, ${reviewCount} waiting for review`
+                : "Change feed"
+            }
+          >
             <BellSimple />
-            {unreadCount > 0 && (
-              <span
-                className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive ring-2 ring-background"
-                aria-label={`${unreadCount} unread`}
-              />
+            {reviewCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white ring-2 ring-card tabular-nums">
+                {reviewCount > 9 ? "9+" : reviewCount}
+              </span>
             )}
           </Button>
         }
       />
       <DropdownMenuContent align="end" className="w-96 p-0">
         <div className="flex items-center justify-between px-4 py-3.5">
-          <span className="text-base font-semibold">Notifications</span>
+          <span className="text-base font-semibold">
+            Needs review
+            {reviewCount > 0 && (
+              <span className="pl-1.5 font-normal text-muted-foreground tabular-nums">
+                {reviewCount}
+              </span>
+            )}
+          </span>
           <Link
             href="/notifications"
             className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
           >
-            View all
+            Open feed
           </Link>
         </div>
 
         {changes.length === 0 ? (
           <div className="flex flex-col items-center gap-2 border-t px-4 py-10 text-center text-sm text-muted-foreground">
             <Tray className="size-6" />
-            No changes yet.
+            Nothing waiting for review.
           </div>
         ) : (
           <div className="flex flex-col">

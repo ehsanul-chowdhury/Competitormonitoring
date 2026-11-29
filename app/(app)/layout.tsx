@@ -1,23 +1,11 @@
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
-import type { ChangePriority } from "@prisma/client"
 
 import { auth } from "@/lib/auth"
 import { apiFetch } from "@/lib/backend-client"
 import { getCurrentWorkspace, getUserWorkspaces } from "@/lib/workspace"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
-import { NotificationsBell } from "@/components/app-shell/notifications-bell"
-import { ThemeToggle } from "@/components/app-shell/theme-toggle"
-import { TopbarSearch } from "@/components/app-shell/topbar-search"
-import { TopbarUserMenu } from "@/components/app-shell/topbar-user-menu"
-import { Separator } from "@/components/ui/separator"
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-
-const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000
-
-function isRecentChange(createdAt: Date) {
-  return Date.now() - createdAt.getTime() < RECENT_WINDOW_MS
-}
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
 export default async function AppLayout({
   children,
@@ -39,45 +27,41 @@ export default async function AppLayout({
 
   const workspaces = await getUserWorkspaces()
 
-  const notifications = await apiFetch<{
-    changes: {
-      id: string
-      summary: string
-      priority: ChangePriority
-      competitorName: string
-      createdAt: string
-    }[]
-  }>({ id: workspace.userId, email: workspace.userEmail }, `/notifications?workspaceId=${workspace.id}`)
+  // Only the badge is read here. The bell itself sits in each page's header
+  // and fetches the queue it renders, so the shell doesn't carry a payload
+  // every page already has a place for.
+  const { counts } = await apiFetch<{ counts: { review: number } }>(
+    { id: workspace.userId, email: workspace.userEmail },
+    `/notifications?workspaceId=${workspace.id}`
+  )
 
-  const recentChanges = notifications.changes.slice(0, 5).map((change) => ({
-    id: change.id,
-    summary: change.summary,
-    priority: change.priority,
-    competitorName: change.competitorName,
-    createdAt: new Date(change.createdAt),
-    isRecent: isRecentChange(new Date(change.createdAt)),
-  }))
+  // The provider writes this cookie on every toggle but cannot read it back
+  // itself, so without passing it in here a collapsed sidebar sprang open
+  // again on the next navigation.
+  const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false"
 
   return (
-    <SidebarProvider>
-      <AppSidebar workspaces={workspaces} activeWorkspaceId={workspace.id} />
-      <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b bg-card px-4">
-          <SidebarTrigger variant="ghost" />
-          <Separator orientation="vertical" className="h-6" />
-          <TopbarSearch />
-          <div className="ml-auto flex items-center gap-1">
-            <NotificationsBell changes={recentChanges} />
-            <ThemeToggle />
-            <Separator orientation="vertical" className="mx-2 h-6" />
-            <TopbarUserMenu
-              userEmail={workspace.userEmail}
-              userName={session?.user.name}
-              userImage={session?.user.image}
-            />
-          </div>
-        </header>
-        <div className="flex flex-1 flex-col">{children}</div>
+    <SidebarProvider defaultOpen={sidebarOpen}>
+      <AppSidebar
+        workspaces={workspaces}
+        activeWorkspaceId={workspace.id}
+        badges={{ "/notifications": counts.review }}
+        user={{
+          email: workspace.userEmail,
+          name: session?.user.name,
+          image: session?.user.image,
+          role: workspace.role,
+        }}
+      />
+      {/* No bar across the top: each page opens with its own title row, and
+          the utilities that used to live up here moved into the column. */}
+      {/* One content column for every page under the shell, so the header
+          row and the cards below it sit on the same left edge wherever you
+          navigate. Pages render their own sections straight into it. */}
+      <SidebarInset className="bg-background">
+        <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-5 px-5 py-6 sm:px-6">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )

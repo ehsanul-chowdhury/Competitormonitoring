@@ -43,7 +43,7 @@ export function PendingInvitations({ invitations }: { invitations: InvitationOff
       {invitations.map((invitation) => (
         <div
           key={invitation.id}
-          className="flex flex-col gap-3 rounded-2xl bg-card p-6 ring-1 ring-foreground/10"
+          className="flex flex-col gap-3 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card"
         >
           <div>
             <p className="text-sm font-medium">{invitation.workspaceName}</p>

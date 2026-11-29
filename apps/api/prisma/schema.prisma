@@ -326,9 +326,21 @@ model ChangeEvent {
   evidenceBefore String? @map("evidence_before")
   evidenceAfter  String  @map("evidence_after")
   diffExcerpt    String? @map("diff_excerpt")
+  // Where the change actually lives when the tracked page is an index: the
+  // post a blog listing gained, rather than the listing itself. Null when the
+  // change is on the tracked page, which is the usual case.
+  sourceUrl      String? @map("source_url")
 
   aiModelUsed String? @map("ai_model_used")
   aiCacheHit  Boolean @default(false) @map("ai_cache_hit")
+
+  // The pricing, feature and offer changes pulled out of the diff. Null on
+  // rows analysed before extraction existed, which is why readers treat it as
+  // optional rather than defaulting it to an empty set at the database.
+  extractedFacts Json? @map("extracted_facts")
+  // Hash of the inputs the analysis was derived from. A later scan producing
+  // the same diff reuses that answer instead of paying for it again.
+  analysisKey    String? @map("analysis_key")
 
   feedback   ChangeFeedback?
   feedbackBy String?         @map("feedback_by")
@@ -352,6 +364,7 @@ model ChangeEvent {
   @@index([workspaceId, competitorId, createdAt(sort: Desc)], map: "idx_change_events_competitor_created")
   @@index([workspaceId, priority], map: "idx_change_events_priority")
   @@index([workspaceId, category], map: "idx_change_events_category")
+  @@index([workspaceId, analysisKey], map: "idx_change_events_analysis_key")
   @@index([afterSnapshotId], map: "idx_change_events_after_snapshot")
   @@index([beforeSnapshotId], map: "idx_change_events_before_snapshot")
   @@index([competitorId], map: "idx_change_events_competitor")

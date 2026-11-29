@@ -6,6 +6,7 @@ import { ScheduleModule } from "@nestjs/schedule"
 import { AiModule } from "./ai/ai.module.js"
 import { CompetitorsModule } from "./competitors/competitors.module.js"
 import { DashboardModule } from "./dashboard/dashboard.module.js"
+import { HealthModule } from "./health/health.module.js"
 import { NotificationsModule } from "./notifications/notifications.module.js"
 import { PrismaModule } from "./prisma/prisma.module.js"
 import { createRedisConnection } from "./redis/redis-connection.js"
@@ -30,6 +31,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module.js"
     AiModule,
     NotificationsModule,
     DashboardModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

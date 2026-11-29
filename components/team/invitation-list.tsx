@@ -61,7 +61,7 @@ export function InvitationList({
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
+    <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border shadow-card">
       <div>
         <h2 className="text-sm font-medium">Pending invitations</h2>
         <p className="text-sm text-muted-foreground">

@@ -1,8 +1,20 @@
 import { Injectable } from "@nestjs/common"
 
-import { analyzeChange } from "../ai/lib/analyze-change.js"
+import {
+  analysisCacheKey,
+  analysisFromStoredRow,
+  analyzeChange,
+  type ChangeAnalysis,
+  type ChangeAnalysisInput,
+} from "../ai/lib/analyze-change.js"
 import { PrismaService } from "../prisma/prisma.service.js"
-import { buildMeaningfulDiff, diffWords, extractText, sha256 } from "./lib/extract.js"
+import {
+  buildMeaningfulDiff,
+  diffWords,
+  extractText,
+  findSourceUrl,
+  sha256,
+} from "./lib/extract.js"
 import { isDisallowedByRobots } from "./lib/robots.js"
 import { buildStoragePath, readSnapshot, writeSnapshot } from "./lib/storage.js"
 import { safeFetch } from "./lib/url-safety.js"
@@ -26,6 +38,37 @@ export type ScanPageResult =
 @Injectable()
 export class ScanService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Reuses an earlier answer when this exact diff has been analysed for this
+   * workspace before. The same promo rolled across several tracked pages, or a
+   * banner flapping between two states, otherwise pays for a model call every
+   * time it reappears. */
+  private async analyzeWithCache(
+    workspaceId: string,
+    input: ChangeAnalysisInput
+  ): Promise<{ analysis: ChangeAnalysis; cacheHit: boolean; key: string }> {
+    const key = analysisCacheKey(input)
+
+    const cached = await this.prisma.changeEvent.findFirst({
+      where: { workspaceId, analysisKey: key },
+      select: {
+        summary: true,
+        whyItMatters: true,
+        priority: true,
+        recommendedActions: true,
+        recommendedAction: true,
+        extractedFacts: true,
+        aiModelUsed: true,
+      },
+      orderBy: { createdAt: "desc" },
+    })
+
+    if (cached) {
+      return { key, cacheHit: true, analysis: analysisFromStoredRow(cached) }
+    }
+
+    return { key, cacheHit: false, analysis: await analyzeChange(input) }
+  }
 
   private async finishScan(
     scanId: string,
@@ -272,14 +315,17 @@ export class ScanService {
           const meaningful = buildMeaningfulDiff(ops)
 
           if (meaningful) {
-            const analysis = await analyzeChange({
-              competitorName: page.competitor.name,
-              pageUrl: page.url,
-              pageLabel: page.label,
-              category: page.category,
-              diffExcerpt: meaningful.excerpt,
-              productProfile: page.workspace.productProfile,
-            })
+            const { analysis, cacheHit, key } = await this.analyzeWithCache(
+              page.workspaceId,
+              {
+                competitorName: page.competitor.name,
+                pageUrl: page.url,
+                pageLabel: page.label,
+                category: page.category,
+                diffExcerpt: meaningful.excerpt,
+                productProfile: page.workspace.productProfile,
+              }
+            )
 
             await this.prisma.changeEvent.create({
               data: {
@@ -300,8 +346,13 @@ export class ScanService {
                 evidenceBefore: meaningful.before,
                 evidenceAfter: meaningful.after,
                 diffExcerpt: meaningful.excerpt,
+                // An index page changes because an entry appeared on it, so
+                // point the reader at that entry rather than the index.
+                sourceUrl: findSourceUrl(fetchResult.body, meaningful.after, page.url),
                 aiModelUsed: analysis.modelUsed,
-                aiCacheHit: false,
+                aiCacheHit: cacheHit,
+                extractedFacts: analysis.facts,
+                analysisKey: key,
               },
             })
             createdChangeEvent = true

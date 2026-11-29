@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   createCompetitorSchema,
+  looksLikeDomain,
   trackedPageSchema,
 } from "@/lib/validations/competitor"
 
@@ -63,5 +64,20 @@ describe("trackedPageSchema", () => {
     expect(() =>
       trackedPageSchema.parse({ ...base, scanIntervalMinutes: 1 })
     ).toThrow()
+  })
+})
+
+describe("looksLikeDomain", () => {
+  it("accepts a bare domain, a full URL, and a subdomain", () => {
+    expect(looksLikeDomain("acme.com")).toBe(true)
+    expect(looksLikeDomain("https://www.acme.com/pricing")).toBe(true)
+    expect(looksLikeDomain("app.acme.co.uk")).toBe(true)
+  })
+
+  it("rejects a half-typed address", () => {
+    expect(looksLikeDomain("")).toBe(false)
+    expect(looksLikeDomain("acme")).toBe(false)
+    expect(looksLikeDomain("https://")).toBe(false)
+    expect(looksLikeDomain("not a domain")).toBe(false)
   })
 })

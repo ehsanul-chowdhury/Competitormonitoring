@@ -21,10 +21,25 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    /* Overview charts. Two separate jobs, so two separate scales: `cat-*`
+     * is categorical (which kind of page moved) and `prio-*` is ordinal
+     * (how loud the move was). Never swap one for the other. */
+    --color-cat-1: var(--cat-1);
+    --color-cat-2: var(--cat-2);
+    --color-cat-3: var(--cat-3);
+    --color-cat-rest: var(--cat-rest);
+    --color-cat-empty: var(--cat-empty);
+    --color-prio-low: var(--prio-low);
+    --color-prio-medium: var(--prio-medium);
+    --color-prio-high: var(--prio-high);
+    --color-prio-critical: var(--prio-critical);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-brand-subtle: var(--brand-subtle);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-brand: var(--brand);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -39,82 +54,154 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
+    /* Offsets, not multipliers. One base radius with ±2px steps keeps the
+     * whole interface on a single curve: fields sit one step tighter than
+     * the surfaces they sit in, cards one step looser. */
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-xl: calc(var(--radius) + 2px);
+    --radius-2xl: calc(var(--radius) + 6px);
+    --radius-3xl: calc(var(--radius) + 12px);
+    --radius-4xl: calc(var(--radius) + 20px);
+    /* Cards sit on a tinted canvas, so they lift with shadow rather than a
+     * hard rule. */
+    --shadow-card: 0 1px 2px rgb(21 18 48 / 0.04), 0 10px 30px -18px rgb(21 18 48 / 0.18);
+    --shadow-card-hover: 0 2px 4px rgb(21 18 48 / 0.05), 0 18px 40px -20px rgb(21 18 48 / 0.28);
+    --shadow-hero: 0 20px 50px -24px rgb(32 24 120 / 0.55);
 }
 
+/* Neutral grey paper, white cards, one blue reserved for the brand. Near-black
+ * is the action colour — primary buttons — and the active sidebar row takes a
+ * plain grey fill rather than the brand, so blue only ever appears where
+ * something is being pointed at. */
 :root {
-    --background: #FFFFFF;
-    --foreground: #18181B;
+    --background: #F8F8F6;
+    --foreground: #1A1A1E;
     --card: #FFFFFF;
-    --card-foreground: #18181B;
+    --card-foreground: #1A1A1E;
     --popover: #FFFFFF;
-    --popover-foreground: #18181B;
-    --primary: #059669;
+    --popover-foreground: #1A1A1E;
+    --primary: #1C1C21;
     --primary-foreground: #FFFFFF;
-    --secondary: #F4F4F5;
-    --secondary-foreground: #18181B;
-    --muted: #F4F4F5;
-    --muted-foreground: #71717A;
-    --accent: #F4F4F5;
-    --accent-foreground: #18181B;
+    --secondary: #FFFFFF;
+    --secondary-foreground: #1A1A1E;
+    --muted: #F1F1EE;
+    --muted-foreground: #6F6F78;
+    --accent: #EAF1FD;
+    --accent-foreground: #1B4FBF;
+    --brand: #2563EB;
+    --brand-foreground: #FFFFFF;
+    --brand-subtle: #E8F0FE;
     --destructive: oklch(0.577 0.245 27.325);
-    --border: #E4E4E7;
-    --input: #E4E4E7;
-    --ring: #059669;
-    --chart-1: #059669;
-    --chart-2: #2563EB;
-    --chart-3: #A1A1AA;
-    --chart-4: #52525B;
-    --chart-5: #18181B;
-    --radius: 0.5rem;
-    --sidebar: #FAFAFA;
-    --sidebar-foreground: #18181B;
-    --sidebar-primary: #059669;
+    --border: #E5E5E1;
+    --input: #DBDBD6;
+    --ring: #2563EB;
+    /* One blue family stepped by lightness, plus a near-black for contrast. */
+    --chart-1: #2563EB;
+    --chart-2: #5B8DF3;
+    --chart-3: #93B4F9;
+    --chart-4: #C7D8FC;
+    --chart-5: #1E2537;
+    /* Three categorical slots plus a neutral tail. The third is a second,
+     * lighter blue rather than a third hue: separating it from the first by
+     * lightness survives dichromacy better than a hue step does, which is why
+     * the set holds worst all-pairs ΔE 41.2 in normal vision and 20.9 under
+     * dichromat simulation (tritanopia is the binding case). Three is the cap
+     * a four-colour set cannot clear, so everything past the top three folds
+     * into the neutral. The lightest slot sits at 2.59:1 on white, which is
+     * why the legend always spells out the name and count beside the swatch.
+     * `cat-empty` is the unfilled remainder of the honeycomb field, not a
+     * category. */
+    --cat-1: #2563EB;
+    --cat-2: #E8833C;
+    --cat-3: #63A4F2;
+    --cat-rest: #A3A3AB;
+    --cat-empty: #EBEBE7;
+    /* Priority is ordered, so it takes one hue stepped by lightness rather
+     * than four identities: monotone L, every adjacent gap ≥ 0.06, and the
+     * lightest step still clears 2:1 on the card. */
+    --prio-low: #86B6EF;
+    --prio-medium: #5598E7;
+    --prio-high: #2A78D6;
+    --prio-critical: #184F95;
+    --radius: 0.8rem;
+    --auth-surface: #F8F8F6;
+    /* A step *below* the canvas, not above it: the column is the ground and
+     * the content is what sits on it. That inversion is also what lets the
+     * selected row be plain white — it lifts off the grey instead of having
+     * to tint itself to stand out. */
+    --sidebar: #F1F1EE;
+    --sidebar-foreground: #3A3A42;
+    --sidebar-primary: #1C1C21;
     --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #F0F0F1;
-    --sidebar-accent-foreground: #18181B;
-    --sidebar-border: #E4E4E7;
-    --sidebar-ring: #059669;
+    --sidebar-accent: #FFFFFF;
+    --sidebar-accent-foreground: #1A1A1E;
+    --sidebar-border: #E3E3DE;
+    --sidebar-ring: #2563EB;
+    /* The one place the brand fills a surface: the logo tile and the assistant
+     * card's band. */
+    --hero-from: #1B3A8F;
+    --hero-via: #1D4ED8;
+    --hero-to: #3B82F6;
 }
 
+/* Same relationships inverted: charcoal canvas, cards a step above it, the
+ * blue lifted enough to stay legible on both. */
 .dark {
-    --background: #09090B;
-    --foreground: #FAFAFA;
-    --card: #18181B;
-    --card-foreground: #FAFAFA;
-    --popover: #18181B;
-    --popover-foreground: #FAFAFA;
-    --primary: #10B981;
-    --primary-foreground: #06120D;
-    --secondary: #27272A;
-    --secondary-foreground: #FAFAFA;
-    --muted: #27272A;
-    --muted-foreground: #A1A1AA;
-    --accent: #27272A;
-    --accent-foreground: #FAFAFA;
+    --background: #0E0E11;
+    --foreground: #F4F4F6;
+    --card: #17171B;
+    --card-foreground: #F4F4F6;
+    --popover: #17171B;
+    --popover-foreground: #F4F4F6;
+    --primary: #2563EB;
+    --primary-foreground: #FFFFFF;
+    --secondary: #1E1E24;
+    --secondary-foreground: #F4F4F6;
+    --muted: #1E1E23;
+    --muted-foreground: #9A9AA4;
+    --accent: #22222A;
+    --accent-foreground: #F4F4F6;
+    --brand: #60A5FA;
+    --brand-foreground: #0E0E11;
+    --brand-subtle: #16233D;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: #27272A;
-    --input: #27272A;
-    --ring: #10B981;
-    --chart-1: #10B981;
+    --border: #27272E;
+    --input: #2E2E36;
+    --ring: #3B82F6;
+    --chart-1: #60A5FA;
     --chart-2: #3B82F6;
-    --chart-3: #A1A1AA;
-    --chart-4: #D4D4D8;
-    --chart-5: #FAFAFA;
-    --sidebar: #0A0A0B;
-    --sidebar-foreground: #FAFAFA;
-    --sidebar-primary: #10B981;
-    --sidebar-primary-foreground: #06120D;
-    --sidebar-accent: #1C1C1F;
-    --sidebar-accent-foreground: #FAFAFA;
-    --sidebar-border: #27272A;
-    --sidebar-ring: #71717A;
+    --chart-3: #93C5FD;
+    --chart-4: #1D4ED8;
+    --chart-5: #DBE7FE;
+    /* Re-stepped for the #17171B card, not flipped: all four clear 3:1 there,
+     * the set holds worst ΔE 21.2 under dichromat simulation, and the priority
+     * ramp's dim end sits at 2.70:1 so "low" stays visible. */
+    --cat-1: #3B82F6;
+    --cat-2: #E07B33;
+    --cat-3: #9CC2F3;
+    --cat-rest: #6C6C78;
+    --cat-empty: #202027;
+    --prio-low: #1C5CAB;
+    --prio-medium: #2A78D6;
+    --prio-high: #5598E7;
+    --prio-critical: #9EC5F4;
+    --auth-surface: #0E0E11;
+    --sidebar: #0A0A0C;
+    --sidebar-foreground: #B4B4BE;
+    --sidebar-primary: #2563EB;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #1D1D23;
+    --sidebar-accent-foreground: #F4F4F6;
+    --sidebar-border: #27272E;
+    --sidebar-ring: #3B82F6;
+    --hero-from: #10203F;
+    --hero-via: #1D4ED8;
+    --hero-to: #3B82F6;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -18px rgb(0 0 0 / 0.6);
+    --shadow-card-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 18px 40px -20px rgb(0 0 0 / 0.7);
+    --shadow-hero: 0 20px 50px -24px rgb(0 0 0 / 0.7);
 }
 
 @layer base {
@@ -130,4 +217,16 @@
   h1, h2, h3 {
     @apply font-heading;
     }
+}
+
+@layer components {
+  /* The gradient band used by the overview header and the sidebar promo. */
+  .surface-hero {
+    background-image: linear-gradient(
+      135deg,
+      var(--hero-from) 0%,
+      var(--hero-via) 52%,
+      var(--hero-to) 100%
+    );
+  }
 }

@@ -60,9 +60,16 @@ export class WorkspacesService {
     }
   }
 
-  private async createWorkspace(name: string, slug: string, userId: string) {
+  private async createWorkspace(
+    name: string,
+    slug: string,
+    userId: string,
+    productProfile?: string
+  ) {
     return this.prisma.$transaction(async (tx) => {
-      const workspace = await tx.workspace.create({ data: { name, slug } })
+      const workspace = await tx.workspace.create({
+        data: { name, slug, productProfile: productProfile || null },
+      })
       await tx.workspaceMember.create({
         data: { workspaceId: workspace.id, userId, role: "owner" },
       })
@@ -70,13 +77,18 @@ export class WorkspacesService {
     })
   }
 
-  async create(name: string, userId: string) {
+  async create(name: string, userId: string, productProfile?: string) {
     const baseSlug = slugify(name)
     try {
-      return await this.createWorkspace(name, baseSlug, userId)
+      return await this.createWorkspace(name, baseSlug, userId, productProfile)
     } catch (error) {
       if (isUniqueConstraintViolation(error)) {
-        return await this.createWorkspace(name, `${baseSlug}-${randomSuffix()}`, userId)
+        return await this.createWorkspace(
+          name,
+          `${baseSlug}-${randomSuffix()}`,
+          userId,
+          productProfile
+        )
       }
       throw error
     }

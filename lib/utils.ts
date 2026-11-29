@@ -5,11 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// Tones stay inside the brand's blue family rather than spanning the colour
+// wheel: an avatar is an identity marker, not a status, and a random hue per
+// person would be the loudest thing in an otherwise quiet interface.
 const AVATAR_TONES = [
-  "bg-neutral-900 text-neutral-50 dark:bg-neutral-100 dark:text-neutral-900",
-  "bg-neutral-700 text-neutral-50 dark:bg-neutral-300 dark:text-neutral-900",
-  "bg-neutral-500 text-neutral-50 dark:bg-neutral-500 dark:text-neutral-50",
-  "bg-neutral-300 text-neutral-900 dark:bg-neutral-700 dark:text-neutral-50",
+  "bg-brand text-brand-foreground",
+  "bg-[#2274BE] text-white",
+  "bg-[#184367] text-white",
+  "bg-[#5691F4] text-[#0A1020]",
 ]
 
 export function avatarToneForName(name: string) {
@@ -71,6 +74,15 @@ export function formatCompactRelativeTime(date: Date, now: Date = new Date()): s
     }
   }
   return isPast ? "just now" : "in <1m"
+}
+
+/** A due time in the past means the queue hasn't been drained yet rather than
+ * that something failed, so it reads "due now" instead of "4m ago". */
+export function formatScanDue(nextScanAt: Date | null, now: Date = new Date()): string {
+  if (!nextScanAt) return "queued for the next pass"
+  return nextScanAt.getTime() <= now.getTime()
+    ? "due now"
+    : `due ${formatCompactRelativeTime(nextScanAt, now)}`
 }
 
 export function formatRelativeTime(date: Date, now: Date = new Date()): string {
