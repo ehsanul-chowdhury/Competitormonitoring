@@ -33,6 +33,11 @@ COPY --from=build --chown=nestjs:nodejs /app/apps/api/node_modules ./apps/api/no
 COPY --from=build --chown=nestjs:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=nestjs:nodejs /app/apps/api/generated ./apps/api/generated
 COPY --from=build --chown=nestjs:nodejs /app/apps/api/package.json ./apps/api/
+# Migrations are owned by the root schema (this package never runs them, see
+# the note in apps/api/prisma/schema.prisma). They ship here because this is
+# the image that already carries the full node_modules, CLI included.
+COPY --from=build --chown=nestjs:nodejs /app/prisma ./prisma
+COPY --from=build --chown=nestjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
 USER nestjs
 WORKDIR /app/apps/api

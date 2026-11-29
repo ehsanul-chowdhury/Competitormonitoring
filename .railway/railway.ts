@@ -28,6 +28,9 @@ export default defineRailway(() => {
     build: { builder: "DOCKERFILE", dockerfilePath: "apps/api/Dockerfile" },
     healthcheck: "/health",
     healthcheckTimeout: 120,
+    // Runs inside the project on the private network, so the database never
+    // needs a public proxy to be migrated. A failure here stops the release.
+    preDeploy: "cd /app && npx prisma migrate deploy",
     volumeMounts: { storage: { mountPath: "/app/storage" } },
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
