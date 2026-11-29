@@ -19,6 +19,10 @@ export default defineRailway(() => {
   // scan diffs the new page against the last snapshot, so an empty store
   // makes every page look unchanged and the feed goes quiet after a release.
   const snapshots = volume("snapshots", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region: "iad", sizeMB: 500 });
+  // NEST_API_URL is set on the service rather than built here. A service's
+  // env entry is a reference object, not a string, so interpolating one into
+  // a template literal yields "http://[object Object]:4100" and every call
+  // to the API fails at URL parsing.
   const web = service("web", {
     source: Competitormonitoring,
     build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
