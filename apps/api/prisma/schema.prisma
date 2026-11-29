@@ -450,3 +450,20 @@ model NotificationDelivery {
   @@index([userId], map: "idx_notification_deliveries_user")
   @@map("notification_deliveries")
 }
+
+/// A pending email sign-in code. The code itself is never stored — only a
+/// hash — so a leaked row cannot be replayed into a session.
+model SignInCode {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email     String
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at")
+  /// Six digits is one in a million per guess, which is only safe while the
+  /// guesses are capped.
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email], map: "idx_sign_in_codes_email")
+  @@index([expiresAt], map: "idx_sign_in_codes_expires")
+  @@map("sign_in_codes")
+}

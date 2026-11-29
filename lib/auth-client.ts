@@ -2,6 +2,7 @@
 
 import {
   createUserWithEmailAndPassword,
+  signInWithCustomToken,
   GoogleAuthProvider,
   signInWithPopup,
   EmailAuthProvider,
@@ -35,6 +36,10 @@ const MESSAGES: Record<string, string> = {
   "auth/operation-not-allowed": "Google sign-in isn't enabled for this project yet.",
   "auth/popup-closed-by-user": "Sign-in was cancelled.",
   "auth/popup-blocked": "Your browser blocked the sign-in popup.",
+  // Firebase reports an un-enabled provider under several codes depending on
+  // whether it was never configured or configured and switched off.
+  "auth/configuration-not-found": "Google sign-in isn't enabled for this project yet.",
+  "auth/internal-error": "Google sign-in isn't enabled for this project yet.",
 }
 
 /** The code the sign-in form already branches on, so its copy keeps working. */
@@ -186,4 +191,59 @@ export async function sendVerificationEmail(): Promise<AuthResult> {
   } catch (error) {
     return { data: null, error: toAuthError(error) }
   }
+}
+
+async function readError(res: Response, fallback: string) {
+  const body = await res.json().catch(() => null)
+  return (body as { error?: string } | null)?.error ?? fallback
+}
+
+/** Sign-in by emailed code. Firebase has no provider for this, so the server
+ * checks the code and signs a custom token the browser redeems — Firebase
+ * still owns the identity, the code is just how it is proved. */
+export const emailOtp = {
+  async sendVerificationOtp({ email }: { email: string; type?: string }): Promise<AuthResult> {
+    try {
+      const res = await fetch("/api/auth/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      })
+      if (!res.ok) {
+        return {
+          data: null,
+          error: { code: "otp/send-failed", message: await readError(res, "We couldn't send that code.") },
+        }
+      }
+      return { data: null, error: null }
+    } catch {
+      return {
+        data: null,
+        error: { code: "otp/network", message: "Couldn't reach the server. Check your connection." },
+      }
+    }
+  },
+
+  async verify({ email, otp }: { email: string; otp: string }): Promise<AuthResult> {
+    try {
+      const res = await fetch("/api/auth/otp", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code: otp }),
+      })
+      if (!res.ok) {
+        return {
+          data: null,
+          error: { code: "otp/invalid", message: await readError(res, "That code isn't right.") },
+        }
+      }
+
+      const { customToken } = (await res.json()) as { customToken: string }
+      const { user } = await signInWithCustomToken(clientAuth(), customToken)
+      await establishSession(user)
+      return { data: null, error: null }
+    } catch (error) {
+      return { data: null, error: toAuthError(error) }
+    }
+  },
 }

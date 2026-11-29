@@ -14,8 +14,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:seed:demo": "node scripts/seed-demo.mjs",
-    "auth:seed:dev": "node --env-file=.env.local scripts/seed-dev-user.mjs"
+    "db:seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -32,12 +31,12 @@
     "jsonwebtoken": "^9.0.3",
     "next": "16.2.6",
     "next-themes": "^0.4.6",
+    "nodemailer": "^10.6.1",
     "pg": "^8.22.0",
     "prisma": "^7.9.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.83.0",
-    "resend": "^6.32.0",
     "server-only": "^0.0.1",
     "shadcn": "^4.16.0",
     "sharp": "^0.35.5",
@@ -50,6 +49,7 @@
     "@tailwindcss/postcss": "^4",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.20.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
