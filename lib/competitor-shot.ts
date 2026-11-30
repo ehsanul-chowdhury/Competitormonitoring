@@ -143,34 +143,19 @@ async function download(domain: string): Promise<Buffer | null> {
       cache: "no-store",
       signal: AbortSignal.timeout(45_000),
     })
-    if (!response.ok) {
-      console.error(`[competitor-shot DEBUG] ${domain}: fetch not ok`, response.status)
-      return null
-    }
+    if (!response.ok) return null
 
     const raw = new Uint8Array(await response.arrayBuffer())
-    if (raw.byteLength > MAX_DOWNLOAD_BYTES) {
-      console.error(`[competitor-shot DEBUG] ${domain}: too large`, raw.byteLength)
-      return null
-    }
+    if (raw.byteLength > MAX_DOWNLOAD_BYTES) return null
 
     // Over quota, microlink answers with a JSON error rather than an image,
     // and a 200 alone does not tell the two apart. The magic bytes do.
-    const kind = detectImageKind(raw)?.ext
-    if (kind !== "png") {
-      console.error(
-        `[competitor-shot DEBUG] ${domain}: not png, kind=${kind}`,
-        Buffer.from(raw.slice(0, 300)).toString("utf8")
-      )
-      return null
-    }
+    if (detectImageKind(raw)?.ext !== "png") return null
 
     const bytes = await encode(raw)
     await store(domain, bytes)
-    console.error(`[competitor-shot DEBUG] ${domain}: stored ok`, bytes.length)
     return bytes
-  } catch (error) {
-    console.error(`[competitor-shot DEBUG] ${domain}: threw`, error)
+  } catch {
     return null
   } finally {
     releaseSlot()
