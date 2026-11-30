@@ -41,6 +41,9 @@ const MESSAGES: Record<string, string> = {
   // whether it was never configured or configured and switched off.
   "auth/configuration-not-found": "Google sign-in isn't enabled for this project yet.",
   "auth/internal-error": "Google sign-in isn't enabled for this project yet.",
+  // Not a real Firebase code — thrown by `completeRedirectSignIn` below.
+  "auth/redirect-blocked-by-browser":
+    "Your browser's privacy protection blocked Google sign-in. Try disabling Shields (Brave) or tracking protection for this site, or sign in with your email instead.",
 }
 
 /** The code the sign-in form already branches on, so its copy keeps working. */
@@ -93,21 +96,39 @@ export const signIn = {
     }
 
     try {
+      // Flagged so `completeRedirectSignIn` can tell "we left for Google and
+      // came back empty-handed" apart from "this is just a normal page load."
+      sessionStorage.setItem(REDIRECT_PENDING_KEY, "1")
       await signInWithRedirect(clientAuth(), new GoogleAuthProvider())
       return { data: null, error: null }
     } catch (error) {
+      sessionStorage.removeItem(REDIRECT_PENDING_KEY)
       return { data: null, error: toAuthError(error) }
     }
   },
 }
 
+const REDIRECT_PENDING_KEY = "auth:google-redirect-pending"
+
 /** Picks up where `signIn.social` left off after the browser navigates back
  * from Google. Resolves to `null` on an ordinary page load that was never a
  * redirect return, so callers can run this unconditionally on mount. */
 export async function completeRedirectSignIn(): Promise<AuthResult<null> & { signedIn: boolean }> {
+  const wasPending = sessionStorage.getItem(REDIRECT_PENDING_KEY) === "1"
+  sessionStorage.removeItem(REDIRECT_PENDING_KEY)
+
   try {
     const result = await getRedirectResult(clientAuth())
-    if (!result) return { data: null, error: null, signedIn: false }
+    if (!result) {
+      // We left for Google and came back with nothing — not an ordinary page
+      // load. Privacy features that isolate storage across the redirect
+      // (Brave Shields, some tracking-protection modes) make Firebase lose
+      // the pending sign-in this way, silently and without throwing.
+      if (wasPending) {
+        return { data: null, error: toAuthError({ code: "auth/redirect-blocked-by-browser" }), signedIn: false }
+      }
+      return { data: null, error: null, signedIn: false }
+    }
 
     await establishSession(result.user)
     return { data: null, error: null, signedIn: true }
