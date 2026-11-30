@@ -41,6 +41,13 @@ export async function sendEmail({
   const mailer = smtpTransport()
 
   if (!mailer) {
+    // Only safe to pretend-send outside production: there, a missing
+    // transport must fail loudly rather than tell the caller a code went out
+    // when nobody can read the server log to get it.
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Failed to send email: SMTP_HOST is not configured.")
+    }
+
     console.log(`\n[email:dev] SMTP_HOST not set, would send to ${to}`)
     console.log(`[email:dev] Subject: ${subject}`)
     console.log(`[email:dev] ${html}\n`)

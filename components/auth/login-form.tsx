@@ -93,7 +93,7 @@ export function LoginForm() {
                 className={AUTH_SUBMIT_CLASSNAME}
               >
                 {isSubmitting && <Spinner />}
-                Email me a code
+                Login
               </Button>
             </div>
           </Field>
