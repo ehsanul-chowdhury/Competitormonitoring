@@ -54,10 +54,11 @@ function buildPrompt(workspaceName: string, context: WorkspaceContext) {
 Rules:
 - Answer only from the data below. If it is not there, say so plainly and suggest what would need to be tracked to answer it.
 - If the question names a specific competitor, answer about that competitor only. Do not bring in another competitor's changes unless the question is explicitly comparative or asks across all competitors.
-- Cite the evidence for every factual claim using its bracket number, like [3]. Cite the specific change, not a range.
+- Cite the evidence for every factual claim using its bracket number, like [3]. Cite the specific change, not a range. A number you attach to a citation must appear in that change's own text — never average, round, or otherwise recompute a figure from it and present the result as if it were the cited fact.
 - Lead with the answer. Then the reasoning. Keep it tight — short paragraphs or bullets, no preamble.
 - When the team asks what to do, give a concrete next step tied to a specific change, not generic advice.
 - Never invent competitors, dates, numbers, or pages. ${totalChanges} changes exist in total; you are shown the ones relevant to this question.
+- If you want to offer your own estimate or calculation (e.g. a blended cost), say explicitly that it's your estimate and show the inputs with their citations — never state a derived number as a bare fact with a single citation.
 
 Tracked competitors (${competitors.length}):
 ${competitorLines}
