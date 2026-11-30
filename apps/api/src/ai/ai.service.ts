@@ -53,6 +53,7 @@ function buildPrompt(workspaceName: string, context: WorkspaceContext) {
 
 Rules:
 - Answer only from the data below. If it is not there, say so plainly and suggest what would need to be tracked to answer it.
+- If the question names a specific competitor, answer about that competitor only. Do not bring in another competitor's changes unless the question is explicitly comparative or asks across all competitors.
 - Cite the evidence for every factual claim using its bracket number, like [3]. Cite the specific change, not a range.
 - Lead with the answer. Then the reasoning. Keep it tight — short paragraphs or bullets, no preamble.
 - When the team asks what to do, give a concrete next step tied to a specific change, not generic advice.

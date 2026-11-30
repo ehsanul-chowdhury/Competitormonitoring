@@ -51,6 +51,28 @@ export type WorkspaceContext = {
  * entirely of stop words yields an empty query, which Postgres ignores and
  * matches nothing, so retrieval falls through to recency.
  */
+/**
+ * Finds which tracked competitors, if any, the question is actually about,
+ * matching on name or domain as a whole word. Full-text search alone ranks
+ * by term overlap, so a generic question ("pricing changes") can surface a
+ * change from a competitor nobody asked about just because it mentions
+ * "pricing" more prominently. When the question names specific competitors,
+ * retrieval is scoped to only those, so the model is never shown — and can't
+ * wander into talking about — a competitor the user didn't ask about.
+ */
+function matchCompetitors(question: string, competitors: CompetitorRollup[]): CompetitorRollup[] {
+  const lower = question.toLowerCase()
+  return competitors.filter((c) => {
+    const name = c.name.toLowerCase()
+    const domain = c.domain.toLowerCase().replace(/^www\./, "")
+    const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    return (
+      new RegExp(`\\b${escaped(name)}\\b`).test(lower) ||
+      new RegExp(`\\b${escaped(domain)}\\b`).test(lower)
+    )
+  })
+}
+
 function toSearchQuery(question: string): string | null {
   const terms = question
     .toLowerCase()
@@ -80,7 +102,7 @@ export async function retrieveWorkspaceContext(
 ): Promise<WorkspaceContext> {
   const terms = toSearchQuery(question)
 
-  const competitors = await prisma.$queryRaw<CompetitorRollup[]>`
+  const allCompetitors = await prisma.$queryRaw<CompetitorRollup[]>`
     SELECT
       c.id,
       c.name,
@@ -121,11 +143,21 @@ export async function retrieveWorkspaceContext(
     LEFT JOIN tracked_pages tp ON tp.id = ce.tracked_page_id
   `
 
+  // When the question names specific competitors, every query below is
+  // confined to them — including the recency fallback — so a vague or
+  // partially-matching question can't pull in a change from a competitor
+  // nobody asked about.
+  const mentioned = matchCompetitors(question, allCompetitors)
+  const competitorFilter = mentioned.length
+    ? Prisma.sql`AND ce.competitor_id = ANY(${mentioned.map((c) => c.id)}::uuid[])`
+    : Prisma.empty
+
   const matched = terms
     ? await prisma.$queryRaw<RetrievedChange[]>`
         ${selectChange}
         WHERE ce.workspace_id = ${workspaceId}::uuid
           AND ce.search_vector @@ to_tsquery('english', ${terms})
+          ${competitorFilter}
         ORDER BY
           ts_rank(ce.search_vector, to_tsquery('english', ${terms})) DESC,
           -- Among equally relevant matches, the ones worth interrupting
@@ -143,11 +175,12 @@ export async function retrieveWorkspaceContext(
     ${selectChange}
     WHERE ce.workspace_id = ${workspaceId}::uuid
       ${matchedIds.length ? Prisma.sql`AND ce.id <> ALL(${matchedIds}::uuid[])` : Prisma.empty}
+      ${competitorFilter}
     ORDER BY
       CASE ce.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END ASC,
       ce.created_at DESC
     LIMIT ${RECENT_FILL_LIMIT}
   `
 
-  return { competitors, changes: [...matched, ...recent], totalChanges }
+  return { competitors: allCompetitors, changes: [...matched, ...recent], totalChanges }
 }
