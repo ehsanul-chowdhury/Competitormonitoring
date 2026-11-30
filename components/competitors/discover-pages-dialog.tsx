@@ -23,8 +23,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import type { PageCategory } from "@/lib/page-categories"
+import { SCAN_INTERVAL_OPTIONS } from "@/lib/validations/competitor"
 
 type DiscoveredPage = {
   url: string
@@ -55,6 +63,7 @@ export function DiscoverPagesPanel({
   const [error, setError] = useState<string | null>(null)
   const [pages, setPages] = useState<DiscoveredPage[] | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [scanIntervalMinutes, setScanIntervalMinutes] = useState(720)
 
   async function runDiscovery() {
     try {
@@ -132,7 +141,12 @@ export function DiscoverPagesPanel({
     const res = await fetch("/api/tracked-pages/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspaceId, competitorId, pages: rows }),
+      body: JSON.stringify({
+        workspaceId,
+        competitorId,
+        scanIntervalMinutes,
+        pages: rows,
+      }),
     })
     const result = await res.json().catch(() => ({}))
 
@@ -188,7 +202,7 @@ export function DiscoverPagesPanel({
       )}
 
       {pages && pages.length > 0 && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-2 text-sm font-medium">
             <Checkbox
               checked={selected.size === pages.length}
@@ -200,6 +214,33 @@ export function DiscoverPagesPanel({
           <span className="text-xs text-muted-foreground">
             {pages.length} page{pages.length === 1 ? "" : "s"} found
           </span>
+        </div>
+      )}
+
+      {pages && pages.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Scan frequency</span>
+          <Select
+            value={String(scanIntervalMinutes)}
+            onValueChange={(value) => setScanIntervalMinutes(Number(value))}
+          >
+            <SelectTrigger className="w-40">
+              <SelectValue>
+                {(value: string) =>
+                  SCAN_INTERVAL_OPTIONS.find(
+                    (option) => String(option.value) === value
+                  )?.label
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {SCAN_INTERVAL_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={String(option.value)}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
 

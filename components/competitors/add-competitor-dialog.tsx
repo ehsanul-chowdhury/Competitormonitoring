@@ -13,6 +13,7 @@ import {
 } from "@/lib/validations/competitor"
 import {
   PAGE_CATEGORIES,
+  SCAN_INTERVAL_OPTIONS,
   trackedPageSchema,
   type TrackedPageInput,
 } from "@/lib/validations/competitor"
@@ -76,7 +77,12 @@ function QuickAddPageForm({
     }
 
     toast("Page added.")
-    reset({ url: "", category: values.category, scanIntervalMinutes: 720, label: "" })
+    reset({
+      url: "",
+      category: values.category,
+      scanIntervalMinutes: values.scanIntervalMinutes,
+      label: "",
+    })
     router.refresh()
   }
 
@@ -84,9 +90,9 @@ function QuickAddPageForm({
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="flex items-start gap-2"
+      className="flex flex-wrap items-start gap-2"
     >
-      <Field data-invalid={!!errors.url} className="flex-1">
+      <Field data-invalid={!!errors.url} className="min-w-40 flex-1">
         <Input
           placeholder="https://acme.com/pricing"
           aria-invalid={!!errors.url}
@@ -108,6 +114,33 @@ function QuickAddPageForm({
               {PAGE_CATEGORIES.map((category) => (
                 <SelectItem key={category} value={category}>
                   {PAGE_CATEGORY_LABELS[category]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      />
+      <Controller
+        control={control}
+        name="scanIntervalMinutes"
+        render={({ field }) => (
+          <Select
+            value={String(field.value)}
+            onValueChange={(value) => field.onChange(Number(value))}
+          >
+            <SelectTrigger className="w-36">
+              <SelectValue>
+                {(value: string) =>
+                  SCAN_INTERVAL_OPTIONS.find(
+                    (option) => String(option.value) === value
+                  )?.label
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {SCAN_INTERVAL_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={String(option.value)}>
+                  {option.label}
                 </SelectItem>
               ))}
             </SelectContent>

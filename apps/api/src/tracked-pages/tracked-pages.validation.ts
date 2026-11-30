@@ -34,6 +34,7 @@ export type TrackedPageInput = z.infer<typeof trackedPageSchema>
 
 export const bulkTrackedPagesSchema = z.object({
   competitorId: z.string().min(1),
+  scanIntervalMinutes: z.number().int().min(5).optional(),
   pages: z
     .array(
       z.object({

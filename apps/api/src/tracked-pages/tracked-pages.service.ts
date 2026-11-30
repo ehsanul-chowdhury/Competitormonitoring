@@ -47,6 +47,9 @@ export class TrackedPagesService {
         url: page.url,
         label: page.label || null,
         category: page.category,
+        ...(input.scanIntervalMinutes != null && {
+          scanIntervalMinutes: input.scanIntervalMinutes,
+        }),
       })) as Prisma.TrackedPageCreateManyInput[],
       skipDuplicates: true,
     })
