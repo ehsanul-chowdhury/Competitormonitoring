@@ -123,14 +123,19 @@ export async function sendEmail({
   if (!mailer) {
     // Only safe to pretend-send outside production: there, a missing
     // transport must fail loudly rather than tell the caller a code went out
-    // when nobody can read the server log to get it.
-    if (process.env.NODE_ENV === "production") {
+    // when nobody can read the server log to get it. EMAIL_LOG_FALLBACK is an
+    // explicit, temporary opt-out of that for a deployed instance with no
+    // provider configured yet — the code still lands in the host's log
+    // viewer instead of an inbox, so only turn this on while you are the
+    // only one who can read those logs. Unset it once a real provider above
+    // is configured.
+    if (process.env.NODE_ENV === "production" && process.env.EMAIL_LOG_FALLBACK !== "true") {
       throw new Error("Failed to send email: no email provider is configured.")
     }
 
-    console.log(`\n[email:dev] No email provider configured, would send to ${to}`)
-    console.log(`[email:dev] Subject: ${subject}`)
-    console.log(`[email:dev] ${html}\n`)
+    console.log(`\n[email:fallback] No email provider configured, would send to ${to}`)
+    console.log(`[email:fallback] Subject: ${subject}`)
+    console.log(`[email:fallback] ${html}\n`)
     return
   }
 
