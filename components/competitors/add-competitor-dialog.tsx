@@ -8,14 +8,10 @@ import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 
 import {
-  createCompetitorSchema,
-  type CreateCompetitorInput,
-} from "@/lib/validations/competitor"
-import {
+  createCompetitorWithPageSchema,
   PAGE_CATEGORIES,
   SCAN_INTERVAL_OPTIONS,
-  trackedPageSchema,
-  type TrackedPageInput,
+  type CreateCompetitorWithPageInput,
 } from "@/lib/validations/competitor"
 import { PAGE_CATEGORY_LABELS } from "@/lib/page-categories"
 import { DiscoverPagesPanel } from "@/components/competitors/discover-pages-dialog"
@@ -41,119 +37,6 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 
-/** Compact single-URL form used inline in the "add competitor" wizard's pages
- * step. The full dialog, with label and interval fields, remains available from
- * the competitor's Pages tab. */
-function QuickAddPageForm({
-  competitorId,
-  workspaceId,
-}: {
-  competitorId: string
-  workspaceId: string
-}) {
-  const router = useRouter()
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<TrackedPageInput>({
-    resolver: zodResolver(trackedPageSchema),
-    defaultValues: { category: "other", scanIntervalMinutes: 720, label: "" },
-  })
-
-  async function onSubmit(values: TrackedPageInput) {
-    const res = await fetch("/api/tracked-pages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspaceId, competitorId, ...values }),
-    })
-
-    if (!res.ok) {
-      const result = await res.json().catch(() => ({}))
-      toast.error(result.error ?? "Something went wrong.")
-      return
-    }
-
-    toast("Page added.")
-    reset({
-      url: "",
-      category: values.category,
-      scanIntervalMinutes: values.scanIntervalMinutes,
-      label: "",
-    })
-    router.refresh()
-  }
-
-  return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      noValidate
-      className="flex flex-wrap items-start gap-2"
-    >
-      <Field data-invalid={!!errors.url} className="min-w-40 flex-1">
-        <Input
-          placeholder="https://acme.com/pricing"
-          aria-invalid={!!errors.url}
-          {...register("url")}
-        />
-        <FieldError errors={[errors.url]} />
-      </Field>
-      <Controller
-        control={control}
-        name="category"
-        render={({ field }) => (
-          <Select value={field.value} onValueChange={field.onChange}>
-            <SelectTrigger className="w-32">
-              <SelectValue>
-                {(value: TrackedPageInput["category"]) => PAGE_CATEGORY_LABELS[value]}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {PAGE_CATEGORIES.map((category) => (
-                <SelectItem key={category} value={category}>
-                  {PAGE_CATEGORY_LABELS[category]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      />
-      <Controller
-        control={control}
-        name="scanIntervalMinutes"
-        render={({ field }) => (
-          <Select
-            value={String(field.value)}
-            onValueChange={(value) => field.onChange(Number(value))}
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue>
-                {(value: string) =>
-                  SCAN_INTERVAL_OPTIONS.find(
-                    (option) => String(option.value) === value
-                  )?.label
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {SCAN_INTERVAL_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={String(option.value)}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      />
-      <Button type="submit" size="icon" disabled={isSubmitting}>
-        {isSubmitting ? <Spinner /> : <Plus />}
-      </Button>
-    </form>
-  )
-}
-
 export function AddCompetitorDialog({
   workspaceId,
   trigger,
@@ -170,11 +53,13 @@ export function AddCompetitorDialog({
   } | null>(null)
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<CreateCompetitorInput>({
-    resolver: zodResolver(createCompetitorSchema),
+  } = useForm<CreateCompetitorWithPageInput>({
+    resolver: zodResolver(createCompetitorWithPageSchema),
+    defaultValues: { pageCategory: "other", scanIntervalMinutes: 720 },
   })
 
   function resetAll() {
@@ -183,18 +68,37 @@ export function AddCompetitorDialog({
     setCreatedCompetitor(null)
   }
 
-  async function onSubmit(values: CreateCompetitorInput) {
+  async function onSubmit(values: CreateCompetitorWithPageInput) {
     setFormError(null)
+    const { pageUrl, pageCategory, scanIntervalMinutes, ...competitor } = values
     const res = await fetch("/api/competitors", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspaceId, ...values }),
+      body: JSON.stringify({ workspaceId, ...competitor }),
     })
     const data = await res.json().catch(() => ({}))
 
     if (!res.ok) {
       setFormError(data.error ?? "Something went wrong.")
       return
+    }
+
+    if (pageUrl) {
+      const pageRes = await fetch("/api/tracked-pages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          competitorId: data.id,
+          url: pageUrl,
+          category: pageCategory,
+          scanIntervalMinutes,
+        }),
+      })
+      if (!pageRes.ok) {
+        const pageResult = await pageRes.json().catch(() => ({}))
+        toast.error(pageResult.error ?? "Competitor added, but the page couldn't be tracked.")
+      }
     }
 
     router.refresh()
@@ -255,6 +159,79 @@ export function AddCompetitorDialog({
                   />
                   <FieldError errors={[errors.domain]} />
                 </Field>
+                <Field data-invalid={!!errors.pageUrl}>
+                  <FieldLabel htmlFor="competitor-page-url">
+                    Page to track (optional)
+                  </FieldLabel>
+                  <Input
+                    id="competitor-page-url"
+                    placeholder="https://acme.com/pricing"
+                    aria-invalid={!!errors.pageUrl}
+                    {...register("pageUrl")}
+                  />
+                  <FieldError errors={[errors.pageUrl]} />
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  <Field className="min-w-32 flex-1">
+                    <FieldLabel htmlFor="competitor-page-category">
+                      Category
+                    </FieldLabel>
+                    <Controller
+                      control={control}
+                      name="pageCategory"
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger id="competitor-page-category" className="w-full">
+                            <SelectValue>
+                              {(value: CreateCompetitorWithPageInput["pageCategory"]) =>
+                                PAGE_CATEGORY_LABELS[value]
+                              }
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {PAGE_CATEGORIES.map((category) => (
+                              <SelectItem key={category} value={category}>
+                                {PAGE_CATEGORY_LABELS[category]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+                  <Field className="min-w-36 flex-1">
+                    <FieldLabel htmlFor="competitor-scan-interval">
+                      Scan frequency
+                    </FieldLabel>
+                    <Controller
+                      control={control}
+                      name="scanIntervalMinutes"
+                      render={({ field }) => (
+                        <Select
+                          value={String(field.value)}
+                          onValueChange={(value) => field.onChange(Number(value))}
+                        >
+                          <SelectTrigger id="competitor-scan-interval" className="w-full">
+                            <SelectValue>
+                              {(value: string) =>
+                                SCAN_INTERVAL_OPTIONS.find(
+                                  (option) => String(option.value) === value
+                                )?.label
+                              }
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SCAN_INTERVAL_OPTIONS.map((option) => (
+                              <SelectItem key={option.value} value={String(option.value)}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+                </div>
               </FieldGroup>
               <DialogFooter>
                 <Button type="submit" disabled={isSubmitting}>
@@ -268,18 +245,13 @@ export function AddCompetitorDialog({
           <>
             <DialogHeader>
               <DialogTitle>
-                {createdCompetitor.name} added. Now add pages to track
+                {createdCompetitor.name} added
               </DialogTitle>
             </DialogHeader>
 
-            <QuickAddPageForm
-              competitorId={createdCompetitor.id}
-              workspaceId={workspaceId}
-            />
-
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Separator className="flex-1" />
-              or discover pages automatically
+              discover more pages automatically
               <Separator className="flex-1" />
             </div>
 

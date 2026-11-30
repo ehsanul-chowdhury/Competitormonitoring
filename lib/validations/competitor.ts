@@ -43,6 +43,29 @@ export const createCompetitorSchema = z.object({
 })
 export type CreateCompetitorInput = z.infer<typeof createCompetitorSchema>
 
+/** The "add competitor" dialog's single step: name + domain plus an optional
+ * first page to track, so the scan-frequency choice is visible up front
+ * instead of only after the competitor already exists. */
+export const createCompetitorWithPageSchema = createCompetitorSchema.extend({
+  pageUrl: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .superRefine((url, ctx) => {
+      if (!url) return
+      const result = checkUrlSyntax(url)
+      if (!result.safe) {
+        ctx.addIssue({ code: "custom", message: result.reason })
+      }
+    }),
+  pageCategory: z.enum(PAGE_CATEGORIES),
+  scanIntervalMinutes: z.number().int().min(5),
+})
+export type CreateCompetitorWithPageInput = z.infer<
+  typeof createCompetitorWithPageSchema
+>
+
 export const renameCompetitorSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
 })
