@@ -6,11 +6,9 @@ import { PAGE_CATEGORIES } from "../common/page-categories.js"
 // Ported from the Next.js app's lib/validations/competitor.ts (tracked-page half).
 
 export const SCAN_INTERVAL_OPTIONS = [
-  { label: "Every 15 minutes", value: 15 },
-  { label: "Every hour", value: 60 },
   { label: "Every 6 hours", value: 360 },
   { label: "Every 12 hours", value: 720 },
-  { label: "Every day", value: 1440 },
+  { label: "Every 24 hours", value: 1440 },
 ] as const
 
 const trackedPageUrlSchema = z
