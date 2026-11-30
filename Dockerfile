@@ -41,8 +41,11 @@ RUN pnpm build
 
 FROM base AS runner
 ENV NODE_ENV=production
-# Never run as root in a container that serves public traffic.
+# The app itself still runs as this unprivileged user -- see
+# docker-entrypoint.sh for why the container no longer starts as it directly.
 RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
+# Lets the entrypoint drop from root to nextjs after fixing up permissions.
+RUN apt-get update && apt-get install -y --no-install-recommends gosu && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
@@ -57,8 +60,12 @@ COPY --from=build --chown=nextjs:nodejs /app/prisma ./prisma
 # symlinks intact, so the container can apply pending migrations on boot
 # instead of the schema silently drifting from what the code expects.
 COPY --from=build --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-USER nextjs
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0
+# Stays root so the entrypoint can chown the volume Railway mounts over
+# /app/storage at boot -- it execs into nextjs itself before the app starts.
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node server.js"]
