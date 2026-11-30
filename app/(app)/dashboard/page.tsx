@@ -36,6 +36,7 @@ type DashboardSummary = {
     recommendedAction: string
     priority: ChangePriority
     category: PageCategory
+    extractedFacts: unknown
     createdAt: string
     competitor: { name: string }
   }[]

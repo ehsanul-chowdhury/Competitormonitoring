@@ -4,7 +4,7 @@ import type { ChangePriority, PageCategory } from "@prisma/client"
 import { cn, formatRelativeTime } from "@/lib/utils"
 import { parseExtractedFacts } from "@/lib/change-facts"
 import { ChangeFacts } from "@/components/changes/change-facts"
-import { CategoryBadge, PriorityBadge } from "@/components/changes/change-badges"
+import { ChangeKindBadge, PriorityBadge } from "@/components/changes/change-badges"
 import { ChangeTriage, type ChangeFeedback } from "@/components/changes/change-triage"
 import { DiffViewer } from "@/components/changes/diff-viewer"
 
@@ -72,7 +72,7 @@ export function ChangeCard({
       <header className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold">{change.competitorName}</span>
         <PriorityBadge priority={change.priority} />
-        <CategoryBadge category={change.category} />
+        <ChangeKindBadge facts={change.extractedFacts} category={change.category} />
         <span className="ml-auto text-xs text-muted-foreground">
           {formatRelativeTime(change.createdAt)}
         </span>

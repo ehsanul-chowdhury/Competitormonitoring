@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  changeKind,
   hasAnyFact,
   parseExtractedFacts,
   type ExtractedFacts,
@@ -89,5 +90,53 @@ describe("hasAnyFact", () => {
   it("is false only when every list is empty", () => {
     expect(hasAnyFact({ pricing: [], features: [], offers: [] })).toBe(false)
     expect(hasAnyFact(PRICE_CUT)).toBe(true)
+  })
+})
+
+describe("changeKind", () => {
+  it("calls a price move pricing", () => {
+    expect(changeKind(PRICE_CUT)).toBe("pricing")
+  })
+
+  // The case that started this: found on the pricing page, but what actually
+  // moved was a capability, and the card prints features underneath.
+  it("calls a capability change a feature even when it came from a pricing page", () => {
+    expect(
+      changeKind({
+        pricing: [],
+        features: [{ name: "SSO", action: "added" }],
+        offers: [],
+      })
+    ).toBe("feature")
+  })
+
+  it("calls a discount an offer", () => {
+    expect(
+      changeKind({
+        pricing: [],
+        features: [],
+        offers: [{ headline: "25% off annual billing", detail: null }],
+      })
+    ).toBe("offer")
+  })
+
+  // A price move is the most consequential thing in the set, so it wins even
+  // when the same change shifted a feature too.
+  it("prefers pricing when a change carries more than one kind", () => {
+    expect(
+      changeKind({
+        pricing: [{ plan: "Pro", previous: "$99", current: "$79", direction: "decrease" }],
+        features: [{ name: "SSO", action: "added" }],
+        offers: [{ headline: "Launch discount", detail: null }],
+      })
+    ).toBe("pricing")
+  })
+
+  // Null means the caller falls back to the page, which is all that is known
+  // about a copy rewrite or a row no model has analysed.
+  it("returns null when nothing was extracted", () => {
+    expect(changeKind(null)).toBeNull()
+    expect(changeKind({ pricing: [], features: [], offers: [] })).toBeNull()
+    expect(changeKind("not an object")).toBeNull()
   })
 })

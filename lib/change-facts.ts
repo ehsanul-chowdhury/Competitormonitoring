@@ -55,3 +55,35 @@ export function parseExtractedFacts(value: unknown): ExtractedFacts | null {
 
   return hasAnyFact(parsed.data) ? parsed.data : null
 }
+
+/**
+ * What kind of change this is, read from what was extracted rather than from
+ * the page it was found on.
+ *
+ * The two answer different questions, and the page already appears in the
+ * evidence row: "Enterprise tier now lists SSO as standard" is found on the
+ * pricing page but is a feature change, and badging it Pricing contradicts
+ * the facts printed directly beneath it.
+ *
+ * Null when nothing was extracted — an unanalysed row, or a copy rewrite that
+ * moved no price, feature or offer. The caller falls back to the page there,
+ * because that is genuinely all that is known.
+ */
+export function changeKind(value: unknown): "pricing" | "offer" | "feature" | null {
+  const facts = parseExtractedFacts(value)
+  if (!facts) return null
+
+  // A price move outranks the rest: it is the most consequential thing a
+  // competitor can do, and a change carrying one should say so even when it
+  // moved a feature in the same breath.
+  if (facts.pricing.length > 0) return "pricing"
+  if (facts.offers.length > 0) return "offer"
+  if (facts.features.length > 0) return "feature"
+  return null
+}
+
+export const CHANGE_KIND_LABELS: Record<"pricing" | "offer" | "feature", string> = {
+  pricing: "Pricing",
+  offer: "Offer",
+  feature: "Feature",
+}

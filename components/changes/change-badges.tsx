@@ -1,5 +1,6 @@
 import type { ChangePriority } from "@prisma/client"
 import { PAGE_CATEGORY_LABELS, type PageCategory } from "@/lib/page-categories"
+import { CHANGE_KIND_LABELS, changeKind } from "@/lib/change-facts"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 
@@ -40,6 +41,28 @@ export function CategoryBadge({
   return (
     <Badge variant="outline" className={cn("text-muted-foreground", className)}>
       {PAGE_CATEGORY_LABELS[category]}
+    </Badge>
+  )
+}
+
+/**
+ * What kind of change this is. Derived from the extracted facts, falling back
+ * to the page it was found on when nothing was extracted — which is the only
+ * thing known about an unanalysed row.
+ */
+export function ChangeKindBadge({
+  facts,
+  category,
+  className,
+}: {
+  facts: unknown
+  category: PageCategory
+  className?: string
+}) {
+  const kind = changeKind(facts)
+  return (
+    <Badge variant="outline" className={cn("text-muted-foreground", className)}>
+      {kind ? CHANGE_KIND_LABELS[kind] : PAGE_CATEGORY_LABELS[category]}
     </Badge>
   )
 }

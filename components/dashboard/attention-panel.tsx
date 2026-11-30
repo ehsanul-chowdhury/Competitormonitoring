@@ -9,7 +9,7 @@ import type { ChangePriority } from "@prisma/client"
 import type { PageCategory } from "@/lib/page-categories"
 import { formatRelativeTime } from "@/lib/utils"
 import {
-  CategoryBadge,
+  ChangeKindBadge,
   PriorityBadge,
 } from "@/components/changes/change-badges"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,8 @@ export type AttentionChange = {
   recommendedAction: string
   priority: ChangePriority
   category: PageCategory
+  /** Unvalidated JSON from the database; the badge parses it. */
+  extractedFacts: unknown
   createdAt: Date
   competitor: { name: string }
 }
@@ -76,7 +78,7 @@ export function AttentionPanel({ changes }: { changes: AttentionChange[] }) {
                   {change.competitor.name}
                 </span>
                 <PriorityBadge priority={change.priority} />
-                <CategoryBadge category={change.category} />
+                <ChangeKindBadge facts={change.extractedFacts} category={change.category} />
                 <span className="ml-auto">{formatRelativeTime(change.createdAt)}</span>
               </div>
               <p className="text-sm font-medium">{change.summary}</p>
