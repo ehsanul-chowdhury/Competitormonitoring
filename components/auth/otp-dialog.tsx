@@ -34,7 +34,7 @@ export function OtpDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-md"
+        className="top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none p-0"
         showCloseButton={false}
       >
         {/* Keyed on the address so reopening for a different one mounts a
@@ -115,58 +115,58 @@ function OtpDialogBody({
 
   return (
     <>
-      <div className="flex items-center justify-center border-b border-border bg-muted/50 py-10">
+      <div className="flex min-h-full flex-col items-center justify-center gap-8 p-7">
         <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-background shadow-sm">
           <EnvelopeSimple className="size-7" />
         </span>
-      </div>
 
-      <div className="flex flex-col gap-5 p-7">
-        <div className="flex flex-col gap-1.5 text-center">
-          <DialogTitle className="text-2xl leading-8 font-medium tracking-[-0.025em]">
-            Check your email
-          </DialogTitle>
-          <DialogDescription className="text-sm leading-5 font-medium tracking-[-0.025em] text-muted-foreground">
-            We sent a {CODE_LENGTH}-digit code to{" "}
-            <span className="font-medium text-foreground">{email}</span>
-          </DialogDescription>
-        </div>
+        <div className="flex w-full max-w-sm flex-col gap-5">
+          <div className="flex flex-col gap-1.5 text-center">
+            <DialogTitle className="text-2xl leading-8 font-medium tracking-[-0.025em]">
+              Check your email
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-5 font-medium tracking-[-0.025em] text-muted-foreground">
+              We sent a {CODE_LENGTH}-digit code to{" "}
+              <span className="font-medium text-foreground">{email}</span>
+            </DialogDescription>
+          </div>
 
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-        <OtpInput
-          value={code}
-          onChange={setCode}
-          onComplete={verify}
-          disabled={isVerifying}
-          invalid={!!error}
-        />
+          <OtpInput
+            value={code}
+            onChange={setCode}
+            onComplete={verify}
+            disabled={isVerifying}
+            invalid={!!error}
+          />
 
-        <Button
-          size="lg"
-          className={AUTH_SUBMIT_CLASSNAME}
-          disabled={code.length !== CODE_LENGTH || isVerifying}
-          onClick={() => verify(code)}
-        >
-          {isVerifying && <Spinner />}
-          Continue
-        </Button>
-
-        <p className="text-center text-sm text-muted-foreground">
-          Didn&apos;t get it?{" "}
-          <button
-            type="button"
-            onClick={resend}
-            disabled={cooldown > 0 || isResending}
-            className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/70 disabled:no-underline disabled:opacity-50"
+          <Button
+            size="lg"
+            className={AUTH_SUBMIT_CLASSNAME}
+            disabled={code.length !== CODE_LENGTH || isVerifying}
+            onClick={() => verify(code)}
           >
-            {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
-          </button>
-        </p>
+            {isVerifying && <Spinner />}
+            Continue
+          </Button>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Didn&apos;t get it?{" "}
+            <button
+              type="button"
+              onClick={resend}
+              disabled={cooldown > 0 || isResending}
+              className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/70 disabled:no-underline disabled:opacity-50"
+            >
+              {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
+            </button>
+          </p>
+        </div>
       </div>
 
       <button
