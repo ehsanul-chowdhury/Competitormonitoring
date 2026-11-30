@@ -27,8 +27,41 @@ function smtpTransport(): Transporter | null {
   return transport
 }
 
-/** Without SMTP configured the message lands in the server log rather than an
- * inbox, so local development never silently drops a sign-in code. */
+/** Most PaaS hosts (Railway included) block outbound SMTP ports to curb spam,
+ * so raw SMTP from a deployed instance can time out no matter how correct the
+ * credentials are. Resend's API rides over plain HTTPS instead, so it is
+ * preferred whenever a key is configured. */
+async function sendViaResend({
+  to,
+  subject,
+  html,
+}: {
+  to: string
+  subject: string
+  html: string
+}) {
+  const apiKey = process.env.RESEND_API_KEY?.trim()
+  if (!apiKey) return false
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from: FROM, to, subject, html }),
+  })
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "")
+    throw new Error(`Failed to send email to ${to}: Resend responded ${res.status} ${body}`)
+  }
+
+  return true
+}
+
+/** Without a transport configured the message lands in the server log rather
+ * than an inbox, so local development never silently drops a sign-in code. */
 export async function sendEmail({
   to,
   subject,
@@ -38,6 +71,8 @@ export async function sendEmail({
   subject: string
   html: string
 }) {
+  if (await sendViaResend({ to, subject, html })) return
+
   const mailer = smtpTransport()
 
   if (!mailer) {
@@ -45,10 +80,10 @@ export async function sendEmail({
     // transport must fail loudly rather than tell the caller a code went out
     // when nobody can read the server log to get it.
     if (process.env.NODE_ENV === "production") {
-      throw new Error("Failed to send email: SMTP_HOST is not configured.")
+      throw new Error("Failed to send email: no email provider is configured.")
     }
 
-    console.log(`\n[email:dev] SMTP_HOST not set, would send to ${to}`)
+    console.log(`\n[email:dev] No email provider configured, would send to ${to}`)
     console.log(`[email:dev] Subject: ${subject}`)
     console.log(`[email:dev] ${html}\n`)
     return
@@ -66,5 +101,5 @@ export async function sendEmail({
 /** Surfaced on the sign-in screen: without a transport a code can be issued
  * but never delivered, and saying so beats a silent dead end. */
 export function isEmailConfigured() {
-  return Boolean(process.env.SMTP_HOST?.trim())
+  return Boolean(process.env.RESEND_API_KEY?.trim() || process.env.SMTP_HOST?.trim())
 }
