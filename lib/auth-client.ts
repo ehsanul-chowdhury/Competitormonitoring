@@ -4,7 +4,8 @@ import {
   createUserWithEmailAndPassword,
   signInWithCustomToken,
   GoogleAuthProvider,
-  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   EmailAuthProvider,
   reauthenticateWithCredential,
   sendEmailVerification,
@@ -80,22 +81,39 @@ export const signIn = {
     }
   },
 
-  /** Google runs in a popup rather than a redirect, so the page keeps its
-   * state and the session exchange happens in the same handler a password
-   * sign-in uses. */
+  /** A popup needs the popup and the opener tab to share storage to hand the
+   * result back, which Safari's ITP and Brave's Shields both block by
+   * default — Firebase reports that as "popup closed by user" even when the
+   * sign-in itself succeeded. A full-page redirect has no such dependency, at
+   * the cost of leaving and returning to the page; see
+   * `completeRedirectSignIn` for the other half. */
   async social({ provider }: { provider: "google"; callbackURL?: string }): Promise<AuthResult> {
     if (provider !== "google") {
       return { data: null, error: { code: "auth/unsupported", message: "Unsupported provider." } }
     }
 
     try {
-      const { user } = await signInWithPopup(clientAuth(), new GoogleAuthProvider())
-      await establishSession(user)
+      await signInWithRedirect(clientAuth(), new GoogleAuthProvider())
       return { data: null, error: null }
     } catch (error) {
       return { data: null, error: toAuthError(error) }
     }
   },
+}
+
+/** Picks up where `signIn.social` left off after the browser navigates back
+ * from Google. Resolves to `null` on an ordinary page load that was never a
+ * redirect return, so callers can run this unconditionally on mount. */
+export async function completeRedirectSignIn(): Promise<AuthResult<null> & { signedIn: boolean }> {
+  try {
+    const result = await getRedirectResult(clientAuth())
+    if (!result) return { data: null, error: null, signedIn: false }
+
+    await establishSession(result.user)
+    return { data: null, error: null, signedIn: true }
+  } catch (error) {
+    return { data: null, error: toAuthError(error), signedIn: false }
+  }
 }
 
 export const signUp = {
