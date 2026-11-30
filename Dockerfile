@@ -49,8 +49,14 @@ COPY --from=build --chown=nextjs:nodejs /app/public ./public
 # come along rather than being rebuilt on the host.
 COPY --from=build --chown=nextjs:nodejs /app/scripts ./scripts
 COPY --from=build --chown=nextjs:nodejs /app/prisma ./prisma
+# The standalone output only traces what the server imports at runtime, which
+# never includes the `prisma` CLI binary itself. Copying the whole pnpm tree
+# (rather than cherry-picking the prisma package) keeps its own dependencies'
+# symlinks intact, so the container can apply pending migrations on boot
+# instead of the schema silently drifting from what the code expects.
+COPY --from=build --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0
-CMD ["node", "server.js"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node server.js"]
