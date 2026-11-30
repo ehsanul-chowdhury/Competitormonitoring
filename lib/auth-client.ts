@@ -4,8 +4,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithCustomToken,
   GoogleAuthProvider,
-  signInWithRedirect,
-  getRedirectResult,
+  signInWithCredential,
   EmailAuthProvider,
   reauthenticateWithCredential,
   sendEmailVerification,
@@ -41,9 +40,6 @@ const MESSAGES: Record<string, string> = {
   // whether it was never configured or configured and switched off.
   "auth/configuration-not-found": "Google sign-in isn't enabled for this project yet.",
   "auth/internal-error": "Google sign-in isn't enabled for this project yet.",
-  // Not a real Firebase code — thrown by `completeRedirectSignIn` below.
-  "auth/redirect-blocked-by-browser":
-    "Your browser's privacy protection blocked Google sign-in. Try disabling Shields (Brave) or tracking protection for this site, or sign in with your email instead.",
 }
 
 /** The code the sign-in form already branches on, so its copy keeps working. */
@@ -84,56 +80,23 @@ export const signIn = {
     }
   },
 
-  /** A popup needs the popup and the opener tab to share storage to hand the
-   * result back, which Safari's ITP and Brave's Shields both block by
-   * default — Firebase reports that as "popup closed by user" even when the
-   * sign-in itself succeeded. A full-page redirect has no such dependency, at
-   * the cost of leaving and returning to the page; see
-   * `completeRedirectSignIn` for the other half. */
-  async social({ provider }: { provider: "google"; callbackURL?: string }): Promise<AuthResult> {
-    if (provider !== "google") {
-      return { data: null, error: { code: "auth/unsupported", message: "Unsupported provider." } }
-    }
-
-    try {
-      // Flagged so `completeRedirectSignIn` can tell "we left for Google and
-      // came back empty-handed" apart from "this is just a normal page load."
-      sessionStorage.setItem(REDIRECT_PENDING_KEY, "1")
-      await signInWithRedirect(clientAuth(), new GoogleAuthProvider())
-      return { data: null, error: null }
-    } catch (error) {
-      sessionStorage.removeItem(REDIRECT_PENDING_KEY)
-      return { data: null, error: toAuthError(error) }
-    }
-  },
 }
 
-const REDIRECT_PENDING_KEY = "auth:google-redirect-pending"
-
-/** Picks up where `signIn.social` left off after the browser navigates back
- * from Google. Resolves to `null` on an ordinary page load that was never a
- * redirect return, so callers can run this unconditionally on mount. */
-export async function completeRedirectSignIn(): Promise<AuthResult<null> & { signedIn: boolean }> {
-  const wasPending = sessionStorage.getItem(REDIRECT_PENDING_KEY) === "1"
-  sessionStorage.removeItem(REDIRECT_PENDING_KEY)
-
+/** Takes the access token Google Identity Services hands back directly (see
+ * lib/auth/google-identity.ts) and exchanges it for a Firebase session.
+ * Firebase's own signInWithPopup/signInWithRedirect instead bounce through
+ * `<project>.firebaseapp.com`, which Brave Shields and similar anti-bounce-
+ * tracking protections treat as tracker-style redirect chaining and wipe the
+ * storage that bounce depends on — silently dropping the sign-in. Exchanging
+ * a token we already have has no such dependency. */
+export async function completeGoogleSignIn(accessToken: string): Promise<AuthResult> {
   try {
-    const result = await getRedirectResult(clientAuth())
-    if (!result) {
-      // We left for Google and came back with nothing — not an ordinary page
-      // load. Privacy features that isolate storage across the redirect
-      // (Brave Shields, some tracking-protection modes) make Firebase lose
-      // the pending sign-in this way, silently and without throwing.
-      if (wasPending) {
-        return { data: null, error: toAuthError({ code: "auth/redirect-blocked-by-browser" }), signedIn: false }
-      }
-      return { data: null, error: null, signedIn: false }
-    }
-
-    await establishSession(result.user)
-    return { data: null, error: null, signedIn: true }
+    const credential = GoogleAuthProvider.credential(null, accessToken)
+    const { user } = await signInWithCredential(clientAuth(), credential)
+    await establishSession(user)
+    return { data: null, error: null }
   } catch (error) {
-    return { data: null, error: toAuthError(error), signedIn: false }
+    return { data: null, error: toAuthError(error) }
   }
 }
 

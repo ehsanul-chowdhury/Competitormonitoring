@@ -1,10 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-import { completeRedirectSignIn, signIn } from "@/lib/auth-client"
+import { completeGoogleSignIn } from "@/lib/auth-client"
+import {
+  createGoogleTokenClient,
+  loadGoogleIdentityServices,
+  type GoogleTokenClient,
+} from "@/lib/auth/google-identity"
 import { AUTH_OAUTH_CLASSNAME } from "@/components/auth/auth-styles"
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { LastUsedBadge } from "@/components/auth/last-used-badge"
@@ -19,51 +24,58 @@ export function GoogleAuthButton({
 }) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
+  const [isReady, setIsReady] = useState(false)
+  const tokenClientRef = useRef<GoogleTokenClient | null>(null)
   const lastMethod = useLastAuthMethod()
 
-  // The browser leaves for Google's sign-in page and lands back on this same
-  // page, so picking up the result is something every mount has to check for
-  // — most of the time it is an ordinary load and resolves to nothing.
+  // Built once per mount so `handleClick` can call `requestAccessToken`
+  // synchronously — the popup it opens only survives as a user gesture if
+  // nothing async runs between the click and that call.
   useEffect(() => {
     let cancelled = false
 
-    async function resume() {
-      setIsLoading(true)
-      const { error, signedIn } = await completeRedirectSignIn()
-      if (cancelled) return
+    loadGoogleIdentityServices()
+      .then(() => {
+        if (cancelled) return
+        tokenClientRef.current = createGoogleTokenClient({
+          onToken: async (accessToken) => {
+            const { error } = await completeGoogleSignIn(accessToken)
+            if (cancelled) return
 
-      if (error) {
-        setIsLoading(false)
-        toast.error(error.message)
-        return
-      }
-      if (!signedIn) {
-        setIsLoading(false)
-        return
-      }
+            if (error) {
+              setIsLoading(false)
+              toast.error(error.message)
+              return
+            }
 
-      router.push("/")
-      router.refresh()
-    }
+            router.push("/")
+            router.refresh()
+          },
+          onError: (message) => {
+            if (cancelled) return
+            setIsLoading(false)
+            toast.error(message)
+          },
+        })
+        setIsReady(true)
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Couldn't load Google sign-in. Check your connection or try email instead.")
+      })
 
-    void resume()
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [router])
 
-  async function handleClick() {
+  function handleClick() {
+    if (!tokenClientRef.current) {
+      toast.error("Google sign-in is still loading — try again in a moment.")
+      return
+    }
     setIsLoading(true)
     rememberAuthMethod("google")
-    const { error } = await signIn.social({ provider: "google" })
-
-    // Only reached when the redirect itself could not start — on success the
-    // page navigates away before this would run.
-    if (error) {
-      setIsLoading(false)
-      toast.error(error.message)
-    }
+    tokenClientRef.current.requestAccessToken()
   }
 
   return (
@@ -74,7 +86,7 @@ export function GoogleAuthButton({
         variant="outline"
         size="lg"
         className={AUTH_OAUTH_CLASSNAME}
-        disabled={isLoading}
+        disabled={isLoading || !isReady}
         onClick={handleClick}
       >
         {isLoading ? <Spinner /> : <GoogleIcon className="size-5" />}
