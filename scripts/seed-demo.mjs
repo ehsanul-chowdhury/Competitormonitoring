@@ -168,8 +168,6 @@ const PAGES = [
 // random one every run.
 let state = 20261129
 const rand = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648)
-const slug = (text) =>
-  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80)
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is not set.")
@@ -315,10 +313,13 @@ async function main() {
       )
     }
 
-    // An entry appearing on an index lives on its own page; a pricing or hero
-    // change genuinely lives on the tracked page and gets no deep link.
-    const isNewEntry = /^(Published|Announced|Started|New case study)/i.test(pair.change.s)
-    const sourceUrl = isNewEntry ? `${target.tracked.url}/${slug(pair.change.c)}` : null
+    // Real scans only set sourceUrl when an anchor on the page actually
+    // points at it (see findSourceUrl in apps/api/src/scan/lib/extract.ts).
+    // Inventing a deep link to a post that was never actually published
+    // would 404 the moment anyone opened it, so every demo change falls
+    // back to the tracked page itself, exactly like a real change with no
+    // matching anchor does.
+    const sourceUrl = null
 
     await prisma.changeEvent.create({
       data: {
