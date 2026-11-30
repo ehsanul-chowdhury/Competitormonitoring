@@ -60,6 +60,50 @@ async function sendViaResend({
   return true
 }
 
+/** Same rationale as Resend above (HTTPS, not a blockable SMTP port), but
+ * SendGrid also accepts a single verified sender address instead of a full
+ * verified domain, so it works with no DNS access at all — e.g. a Railway
+ * subdomain, which can't be pointed at a DNS-verification record. FROM must
+ * match the address verified under Settings -> Sender Authentication ->
+ * Single Sender Verification. */
+async function sendViaSendGrid({
+  to,
+  subject,
+  html,
+}: {
+  to: string
+  subject: string
+  html: string
+}) {
+  const apiKey = process.env.SENDGRID_API_KEY?.trim()
+  if (!apiKey) return false
+
+  const fromMatch = FROM.match(/<(.+)>/)
+  const fromEmail = fromMatch ? fromMatch[1] : FROM
+  const fromName = fromMatch ? FROM.slice(0, fromMatch.index).trim() : undefined
+
+  const res = await fetch("https://api.sendgrid.com/v3/mail/send", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      personalizations: [{ to: [{ email: to }] }],
+      from: { email: fromEmail, ...(fromName ? { name: fromName } : {}) },
+      subject,
+      content: [{ type: "text/html", value: html }],
+    }),
+  })
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "")
+    throw new Error(`Failed to send email to ${to}: SendGrid responded ${res.status} ${body}`)
+  }
+
+  return true
+}
+
 /** Without a transport configured the message lands in the server log rather
  * than an inbox, so local development never silently drops a sign-in code. */
 export async function sendEmail({
@@ -72,6 +116,7 @@ export async function sendEmail({
   html: string
 }) {
   if (await sendViaResend({ to, subject, html })) return
+  if (await sendViaSendGrid({ to, subject, html })) return
 
   const mailer = smtpTransport()
 
@@ -101,5 +146,9 @@ export async function sendEmail({
 /** Surfaced on the sign-in screen: without a transport a code can be issued
  * but never delivered, and saying so beats a silent dead end. */
 export function isEmailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY?.trim() || process.env.SMTP_HOST?.trim())
+  return Boolean(
+    process.env.RESEND_API_KEY?.trim() ||
+      process.env.SENDGRID_API_KEY?.trim() ||
+      process.env.SMTP_HOST?.trim()
+  )
 }
